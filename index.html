@@ -884,6 +884,28 @@ input[type=date]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit-
 input[type=date]::before{font-size:16px!important;line-height:1.2;font-family:inherit;z-index:1}
 input[type=date]::after{font-size:14px;line-height:1}
 
+/* লেখায় চাপলে সিলেক্ট/গুগল সার্চ বার আসবে না (ইনপুট বাদে) */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,.sel,[contenteditable]{-webkit-user-select:text;user-select:text}
+/* ছোট ও গোছানো: চিপ, হাজিরা পেজ */
+.chip{padding:6px 14px;font-size:14px}
+.attp .chips{padding-bottom:6px}
+.attp .chip{padding:5px 13px;font-size:13px}
+.attp .seg{padding:3px;margin-bottom:8px}
+.attp .seg button{min-height:34px;font-size:13px}
+.attp .sumbar{padding:6px 4px;margin-bottom:8px}
+.attp .sumbar b{font-size:18px}.attp .sumbar span{font-size:11.5px}
+.attp .btnrow{margin:0 0 8px!important;gap:8px}
+.attp .btn.sm{min-height:34px;font-size:13px;padding:0 12px}
+.attp .dnav{margin-bottom:4px}.attp .count{font-size:12.5px;margin:0 0 6px}
+.attp .att{padding:8px 10px}
+/* ছাত্র বাছাই */
+.ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--sageink,#fff)}
+.ck.on{background:linear-gradient(180deg,var(--sage),var(--sage2));border-color:transparent}
+.selbar{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:20px;background:var(--surface);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.selbar b{flex:1;font-size:14px;white-space:nowrap}
+.selbar .btn.sm{min-height:36px;padding:0 11px;font-size:13px}
+
 </style>
 
 <div id="boot"><div class="bootbox"><span id="bootLogo"></span><h2>জামিয়া আবু তাওয়ামা (রহ.)<br>আমবাগ কওমি মাদ্রাসা</h2><div class="spin"></div></div></div>
@@ -1974,7 +1996,7 @@ ACT['photo-del'] = () => { FORM.photo = ''; refreshPick(); };
    ছাত্র
    ===================================================================== */
 ROUTES.students = { tab: 'home', render() {
-  const hdr = pageHdr('ছাত্র', { actions: `<div class="hdr-acts"><button class="icbtn" data-act="rep-students" aria-label="PDF তালিকা">${ic('file', 22)}</button><button class="icbtn green" data-act="stu-new" aria-label="নতুন ছাত্র">${ic('plus', 26)}</button></div>` });
+  const hdr = pageHdr('ছাত্র', { actions: `<div class="hdr-acts"><button class="icbtn wr-only ${S.stuSel ? 'gold' : ''}" data-act="stu-selmode" aria-label="বাছাই করে মুছুন বা শ্রেণি বদলান">${ic('check', 22)}</button><button class="icbtn" data-act="rep-students" aria-label="PDF তালিকা">${ic('file', 22)}</button><button class="icbtn green" data-act="stu-new" aria-label="নতুন ছাত্র">${ic('plus', 26)}</button></div>` });
   const cl = [['', 'সব (' + N(DB.students.length) + ')']].concat(classes().map(c => [c, c + ' (' + N(DB.students.filter(s => s.cls === c).length) + ')']));
   const body = `<div class="search">${ic('search', 22)}<input data-in="stuq" placeholder="নাম, রোল বা মোবাইল দিয়ে খুঁজুন" value="${esc(S.stuQ)}" enterkeyhint="search"></div>
     ${chips(cl, S.stuCls, 'stu-cls')}
@@ -1986,12 +2008,46 @@ function renderStuList() {
   const list = DB.students.filter(s => (!S.stuCls || s.cls === S.stuCls) && (!S.stuRes || resOf(s) === S.stuRes) && (!q || searchKey(s.name).includes(q) || searchKey(s.father).includes(q) || searchKey(s.roll).includes(q) || searchKey(s.mobile).includes(q)))
     .sort((a, b) => ci(a.cls) - ci(b.cls) || numSort(a, b));
   $('#stuCount').textContent = 'মোট ' + N(list.length) + ' জন';
-  $('#stuList').innerHTML = list.length ? list.map(s => `<button class="li" data-act="stu-open" data-v="${s.id}">${avatar(s, 56)}
+  $('#stuList').innerHTML = list.length ? list.map(s => `<button class="li" data-act="${S.stuSel ? 'stu-pick' : 'stu-open'}" data-v="${s.id}">${S.stuSel ? `<span class="ck ${S.stuSel.has(s.id) ? 'on' : ''}">${S.stuSel.has(s.id) ? '✓' : ''}</span>` : ''}${avatar(s, 56)}
     <div class="mid"><div class="nm">${esc(s.name)}</div><div class="sb">পিতা: ${esc(s.father || '—')}</div>
     <div class="tags"><span class="tag">${esc(s.cls)}</span>${resOf(s) === RES ? `<span class="tag k">${RES}</span>` : ''}${s.roll ? `<span class="tag p">রোল ${D(esc(s.roll))}</span>` : ''}${Number(s.fee) ? `<span class="tag o">${TK(s.fee)}</span>` : ''}</div></div>${ic('next', 22, 'go')}</button>`).join('')
     : emptyBox('users', DB.students.length ? 'কোনো ছাত্র পাওয়া যায়নি' : 'এখনো কোনো ছাত্র নেই', DB.students.length ? '' : `<button class="btn" data-act="stu-new">${ic('plus', 20)}প্রথম ছাত্র যোগ করুন</button>`);
 }
 INP.stuq = el => { S.stuQ = el.value; renderStuList(); };
+const stuVisible = () => { const q = searchKey(S.stuQ); return DB.students.filter(s => (!S.stuCls || s.cls === S.stuCls) && (!S.stuRes || resOf(s) === S.stuRes) && (!q || searchKey(s.name).includes(q) || searchKey(s.father).includes(q) || searchKey(s.roll).includes(q) || searchKey(s.mobile).includes(q))); };
+function stuBar() {
+  let b = document.getElementById('stuBar');
+  if (!S.stuSel) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'stuBar'; b.className = 'selbar'; document.body.appendChild(b); }
+  const n = S.stuSel.size;
+  b.innerHTML = `<b>${N(n)} জন বাছাই</b><button class="btn sm ghost" data-act="stu-selall">সব</button><button class="btn sm blue" data-act="stu-bulkcls" ${n ? '' : 'disabled'}>শ্রেণি বদল</button><button class="btn sm red" data-act="stu-bulkdel" ${n ? '' : 'disabled'}>${ic('trash', 16)}মুছুন</button><button class="icbtn sm" data-act="stu-selmode" aria-label="বন্ধ">${ic('x', 18)}</button>`;
+}
+window.addEventListener('hashchange', () => { if (S.stuSel && !/#\/students/.test(location.hash)) { S.stuSel = null; stuBar(); } });
+ACT['stu-selmode'] = () => { S.stuSel = S.stuSel ? null : new Set(); stuBar(); rerender(); };
+ACT['stu-pick'] = el => { if (S.stuSel.has(el.dataset.v)) S.stuSel.delete(el.dataset.v); else S.stuSel.add(el.dataset.v); renderStuList(); stuBar(); };
+ACT['stu-selall'] = () => { const v = stuVisible(); if (v.every(x => S.stuSel.has(x.id))) v.forEach(x => S.stuSel.delete(x.id)); else v.forEach(x => S.stuSel.add(x.id)); renderStuList(); stuBar(); };
+ACT['stu-bulkdel'] = async () => {
+  const ids = [...S.stuSel]; if (!ids.length) return;
+  if (!await confirmBox({ title: N(ids.length) + ' জন ছাত্র মুছবেন?', msg: 'এদের হাজিরা, ফি, রেজাল্ট ও ফাইল সব মুছে যাবে। এটা ফেরানো যাবে না।', ok: 'মুছে ফেলুন', danger: true })) return;
+  busy(true, 'মোছা হচ্ছে…');
+  try {
+    const set = new Set(ids); for (const id of ids) await removeOwnerFiles(id);
+    DB.students = DB.students.filter(x => !set.has(x.id)); DB.attendance = DB.attendance.filter(a => !(a.type === TS && set.has(a.pid))); rebuildAtt();
+    DB.fees = DB.fees.filter(f => !set.has(f.sid)); DB.results = DB.results.filter(r => !set.has(r.sid));
+    for (const c of ['students', 'attendance', 'fees', 'results']) await save(c);
+  } finally { busy(false); }
+  S.stuSel = null; stuBar(); toast(N(ids.length) + ' জন মুছে ফেলা হয়েছে'); rerender();
+};
+ACT['stu-bulkcls'] = () => openSheet('শ্রেণি বদলান (' + N(S.stuSel.size) + ' জন)', `<p class="hint" style="margin:0 0 10px">নতুন বছরে উপরের শ্রেণিতে তুলতে চাইলে এখান থেকে করুন।</p>
+  ${fld('নতুন শ্রেণি', sel('bc_cls', classes(), classes()[0]))}
+  <button type="button" id="bc_roll" class="chip on" data-on="1" data-act="bc-roll" style="margin:2px 0 14px">✓ রোল খালি করুন (নতুন রোল দেবেন)</button>
+  <div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বাতিল</button><button class="btn blue" data-act="stu-bulkcls-go">${ic('check', 20)}বদলান</button></div>`);
+ACT['bc-roll'] = el => { const on = el.dataset.on !== '1'; el.dataset.on = on ? 1 : 0; el.classList.toggle('on', on); el.textContent = on ? '✓ রোল খালি করুন (নতুন রোল দেবেন)' : 'রোল যেমন আছে থাকুক'; };
+ACT['stu-bulkcls-go'] = async () => {
+  const c = V('bc_cls'), clr = $('#bc_roll').dataset.on === '1'; let n = 0;
+  DB.students.forEach(x => { if (S.stuSel.has(x.id)) { x.cls = c; if (clr) x.roll = ''; n++; } });
+  await save('students'); await closeSheet(); S.stuSel = null; stuBar(); toast(N(n) + ' জনকে "' + c + '" শ্রেণিতে নেওয়া হয়েছে ✓'); rerender();
+};
 ACT['stu-cls'] = el => { S.stuCls = el.dataset.v; rerender(); };
 ACT['stu-res'] = el => { S.stuRes = el.dataset.v; rerender(); };
 ACT['stu-open'] = el => go('student/' + el.dataset.v);
@@ -2308,13 +2364,13 @@ ROUTES.attendance = { tab: 'home', render() {
   if (S.attCls === null) S.attCls = classes().find(c => DB.students.some(s => s.cls === c)) || '';
   const hdr = pageHdr('হাজিরা', { actions: `<button class="icbtn" data-act="rep-att" aria-label="হাজিরা রিপোর্ট">${ic('file', 22)}</button>` });
   S.attType = TS; const d = new Date(S.attDate + 'T00:00:00'), stu = true;
-  const body = `    <div class="dnav"><button class="icbtn sm" data-act="att-day" data-v="-1" aria-label="আগের দিন">${ic('back', 20)}</button><input type="date" class="inp" value="${S.attDate}" data-ch="att-date"><button class="icbtn sm" data-act="att-day" data-v="1" aria-label="পরের দিন">${ic('next', 20)}</button></div>
+  const body = `<div class="attp"><div class="dnav"><button class="icbtn sm" data-act="att-day" data-v="-1" aria-label="আগের দিন">${ic('back', 20)}</button><input type="date" class="inp" value="${S.attDate}" data-ch="att-date"><button class="icbtn sm" data-act="att-day" data-v="1" aria-label="পরের দিন">${ic('next', 20)}</button></div>
     <div class="count" style="text-align:center;margin-top:-4px">${WEEK[d.getDay()]}, ${fmtDate(S.attDate)}${S.attDate === todayISO() ? ' • আজ' : ''}</div>
     ${stu ? chips([['', 'সব শ্রেণি']].concat(classes().map(c => [c, c])), S.attCls, 'att-cls') : ''}
     ${stu ? `<div class="seg res3"><button class="${!S.attRes ? 'on' : ''}" data-act="att-res" data-v="">সবাই</button><button class="${S.attRes === RES ? 'on' : ''}" data-act="att-res" data-v="${RES}">${ic('home', 17)}আবাসিক</button><button class="${S.attRes === NONRES ? 'on' : ''}" data-act="att-res" data-v="${NONRES}">${ic('pin', 17)}অনাবাসিক</button></div>` : ''}
     <div id="attSum"></div>
     <div class="btnrow wr-only" style="margin:0 0 14px"><button class="btn sm" data-act="att-all" data-v="${P}">${ic('check', 18)}সবাই উপস্থিত</button><button class="btn sm red" data-act="att-all" data-v="${A}">${ic('x', 18)}সবাই অনুপস্থিত</button></div>
-    <div id="attList"></div>`;
+    <div id="attList"></div></div>`;
   return { hdr, body, after: renderAttList };
 } };
 function renderAttList() {
