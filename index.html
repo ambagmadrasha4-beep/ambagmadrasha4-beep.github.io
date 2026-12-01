@@ -979,7 +979,7 @@ const DEFAULTS = {
 };
 
 /* ---------- ডেটাবেস (মেমরিতে + IndexedDB-তে) ---------- */
-const COLS = ['students','teachers','attendance','fees','results','finance','notices','files','salaries','banners','diary','opinions','applications'];
+const COLS = ['students','teachers','attendance','fees','results','finance','notices','files','salaries','banners','diary','opinions','applications','syllabus'];
 const DB = { settings: Object.assign({}, DEFAULTS) };
 COLS.forEach(c => DB[c] = []);
 const SET = () => DB.settings;
@@ -1271,7 +1271,7 @@ window.addEventListener('popstate', () => {
 const ACT = {}, INP = {}, CHG = {};
 /* দর্শক (viewer) যেসব বাটন চাপতে পারবে */
 const TCH_OK = /^(diary-new|diary-save|diary-del|diary-open|dy-pub|op-anon|op-send|tch-mine|tch-edit|tch-save|photo-cam|photo-gal|photo-del|sheet-x)$/;
-const READ_OK = /^(ap-info|ap-submit|ap-again|pn-open|pd-day|diary-day|diary-cls|diary-goto|diary-open|go|back|sheet-x|sheet-bg|stu-open|tch-open|stu-cls|stu-res|att-type|att-cls|att-res|att-day|money-tab|fee-cls|fin-t|res-cls|notice-open|notice-share|file-open|file-dl|file-view|file-share|pdf-(?!save)|rep-|ids-|tile-|home-cls|no-phone|sd-year|set-theme|set-digits|set-hj|install|ios-hide|app-refresh|pin-|lock-now|scan-|bk-export|csv|auth-|push-|logout|hero-|cloud-retry)/;
+const READ_OK = /^(ap-info|ap-submit|ap-again|pn-open|pd-day|diary-day|diary-cls|diary-goto|diary-open|go|back|sheet-x|sheet-bg|stu-open|tch-open|stu-cls|stu-res|att-type|att-cls|att-res|att-day|money-tab|fee-cls|fin-t|res-cls|notice-open|notice-share|file-open|file-dl|file-view|file-share|pdf-(?!save)|rep-|ids-|tile-|home-cls|no-phone|sd-year|set-theme|set-digits|set-hj|install|ios-hide|app-refresh|pin-|lock-now|scan-|bk-export|csv|auth-|push-|psy-|logout|hero-|cloud-retry)/;
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const fn = ACT[el.dataset.act];
@@ -1921,6 +1921,7 @@ ROUTES.home = { tab: 'home', render() {
     ${gi('b', 'tile-fin', 'teal', 'trend', 'আয়-ব্যয়')}
     ${gi('a', 'notices', 'red', 'mega', 'নোটিশ', recentN ? N(recentN) : '')}
     ${gi('a', 'diary', 'indigo', 'book', 'দৈনিক পড়া', (n => n ? N(n) : '')(DB.diary.filter(x => x.date === todayISO()).length))}
+    ${gi('a', 'syllabus', 'teal', 'file', 'সিলেবাস')}
     ${gi('a', 'about', 'lime', 'dome', 'মাদ্রাসা পরিচিতি')}
     ${gi('a', 'idcards', 'pink', 'idcard', 'আইডি কার্ড')}
     ${gi('a', 'reports', 'cyan', 'print', 'রিপোর্ট')}
@@ -2139,6 +2140,7 @@ async function addFiles(owner, files) {
     await save('files');
   } finally { busy(false); }
   if (n) toast(`${N(n)} টি ফাইল যোগ হয়েছে ✓`);
+  if (String(owner).startsWith('syl:') && typeof sylAfterFile === 'function') { sylAfterFile(owner); return; }
   if (curRoute.name !== 'files' || !sheetOpen) rerender();
 }
 async function removeOwnerFiles(owner) {
@@ -2168,7 +2170,7 @@ ACT['file-share'] = async el => { const f = DB.files.find(x => x.id === el.datas
 ACT['file-del'] = async el => {
   const f = DB.files.find(x => x.id === el.dataset.v); if (!f) return;
   if (!await confirmBox({ title: 'ফাইল মুছবেন?', msg: `"${f.name}" স্থায়ীভাবে মুছে যাবে।`, ok: 'মুছুন', danger: true })) return;
-  await blobDel(f.id); cloudFileDel(f.id); DB.files = DB.files.filter(x => x.id !== f.id); await save('files'); await closeSheet(); toast('ফাইল মুছে ফেলা হয়েছে'); rerender();
+  await blobDel(f.id); cloudFileDel(f.id); DB.files = DB.files.filter(x => x.id !== f.id); await save('files'); await closeSheet(); toast('ফাইল মুছে ফেলা হয়েছে'); rerender(); if (String(f.owner).startsWith('syl:') && typeof sylPublish === 'function') sylPublish(true);
 };
 
 ROUTES.files = { tab: 'files', render() {
@@ -3334,18 +3336,119 @@ ACT['op-del'] = async el => {
   DB.opinions = DB.opinions.filter(o => o.id !== el.dataset.v); await save('opinions'); rerender();
 };
 
+
+/* =====================================================================
+   সিলেবাস: শ্রেণি অনুযায়ী (টেক্সট + PDF/ছবি); প্রকাশ করলে অভিভাবক পোর্টালে দেখা যায়
+   ===================================================================== */
+const SY = { cls: '', f: null };
+const sylClsOpts = () => [['', 'সব শ্রেণি']].concat(classes().map(c => [c, c]));
+ROUTES.syllabus = { tab: 'home', render() {
+  const adm = isAdmin(), hdr = pageHdr('সিলেবাস', { back: 'home', actions: adm ? `<div class="hdr-acts"><button class="icbtn" data-act="syl-sync" aria-label="অভিভাবকদের জন্য হালনাগাদ">${ic('share', 22)}</button><button class="icbtn" data-act="syl-new" aria-label="নতুন">${ic('plus', 24)}</button></div>` : '' });
+  const list = DB.syllabus.filter(e => !SY.cls || e.cls === SY.cls || !e.cls).sort((a, b) => (a.cls || '').localeCompare(b.cls || '') || (b.at || 0) - (a.at || 0));
+  const body = `${chips([['', 'সব']].concat(classes().map(c => [c, c])), SY.cls, 'syl-cls', 'scroll')}
+    ${list.length ? list.map(e => { const nf = DB.files.filter(f => f.owner === 'syl:' + e.id).length; return `<button class="li" data-act="syl-open" data-v="${e.id}"><span class="medal" style="width:54px;height:54px;border-width:4px;${cv('teal')}">${ic('file', 26)}</span>
+      <div class="mid"><div class="nm">${esc(e.title || 'সিলেবাস')}</div><div class="sb">${esc(e.cls || 'সব শ্রেণি')}${nf ? ' • ' + N(nf) + ' টি ফাইল' : ''}${e.text ? ' • লেখা আছে' : ''}</div><div class="tags"><span class="tag ${e.pub ? 'p' : 'soft'}">${e.pub ? 'অভিভাবকরা দেখছেন' : 'শুধু ভেতরে'}</span></div></div>${ic('next', 22, 'go')}</button>`; }).join('')
+      : emptyBox('file', 'এখনো কোনো সিলেবাস নেই', adm ? `<button class="btn purple" data-act="syl-new">${ic('plus', 18)}সিলেবাস যোগ করুন</button>` : '')}`;
+  return { hdr, body };
+} };
+ACT['syl-cls'] = el => { SY.cls = el.dataset.v; rerender(); };
+ACT['syl-new'] = () => sylForm(null);
+ACT['syl-edit'] = el => sylForm(DB.syllabus.find(x => x.id === el.dataset.v));
+function sylForm(e) {
+  SY.f = e ? e.id : null; const d = e || { cls: SY.cls, title: 'বার্ষিক সিলেবাস ' + D(new Date().getFullYear()), text: '', pub: true };
+  openSheet(e ? 'সিলেবাস সম্পাদনা' : 'নতুন সিলেবাস', `
+    ${fld('শ্রেণি', sel('sy_cls', sylClsOpts(), d.cls || ''))}
+    ${fld('শিরোনাম', inp('sy_title', d.title || '', 'maxlength="80"'))}
+    ${fld('সিলেবাস (লিখে দিতে চাইলে)', `<textarea id="sy_text" rows="7" placeholder="বিষয় ও পাঠ্যসূচি লিখুন… (PDF/ছবি সংরক্ষণের পর যোগ করা যাবে)">${esc(d.text || '')}</textarea>`)}
+    <button type="button" id="sy_pub" class="chip ${d.pub ? 'on' : ''}" data-on="${d.pub ? 1 : 0}" data-act="sy-pub" style="margin:2px 0 14px">${d.pub ? '✓ অভিভাবকদের জন্য প্রকাশিত' : 'অভিভাবকদের জন্য প্রকাশ করুন'}</button>
+    <div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বাতিল</button><button class="btn pink" data-act="syl-save">${ic('check', 20)}সংরক্ষণ</button></div>`);
+}
+ACT['sy-pub'] = el => { const on = el.dataset.on !== '1'; el.dataset.on = on ? 1 : 0; el.classList.toggle('on', on); el.textContent = on ? '✓ অভিভাবকদের জন্য প্রকাশিত' : 'অভিভাবকদের জন্য প্রকাশ করুন'; };
+ACT['syl-save'] = async () => {
+  const o = { cls: V('sy_cls'), title: V('sy_title') || 'সিলেবাস', text: ($('#sy_text').value || '').trim(), pub: $('#sy_pub').dataset.on === '1', at: Date.now() };
+  let id = SY.f; if (id) Object.assign(DB.syllabus.find(x => x.id === id), o); else { id = uid(); DB.syllabus.push(Object.assign({ id }, o)); }
+  await save('syllabus'); await closeSheet(); rerender(); sylPublish(true);
+  if (!SY.f) { SY.f = id; toast('সংরক্ষিত ✓ — এবার PDF/ছবি যোগ করুন'); setTimeout(() => ACT['syl-open']({ dataset: { v: id } }), 350); } else toast('সংরক্ষিত ✓');
+};
+ACT['syl-open'] = el => {
+  const e = DB.syllabus.find(x => x.id === el.dataset.v); if (!e) return; const fl = DB.files.filter(f => f.owner === 'syl:' + e.id), big = fl.filter(f => f.size > FILE_CLOUD_MAX).length;
+  openSheet(e.title || 'সিলেবাস', `<p class="hint" style="margin:0 0 8px">${esc(e.cls || 'সব শ্রেণি')} • ${e.pub ? 'অভিভাবকরা দেখতে পারবেন' : 'শুধু ভেতরে (অভিভাবকরা দেখবেন না)'}</p>
+    ${e.text ? `<div class="card"><p style="white-space:pre-wrap;line-height:1.85;margin:0">${esc(e.text)}</p></div>` : ''}
+    ${docsCard('syl:' + e.id, fl, 'PDF / ছবি')}
+    ${e.pub && big ? `<p class="hint" style="color:#c0392b">${N(big)} টি ফাইল ৭০০ কেবির বেশি বড় — অভিভাবকরা সেটি দেখতে পাবেন না। ছোট করে (ছবি হলে ছোট ছবি) আবার দিন।</p>` : ''}
+    <div class="btnrow wr-only"><button class="btn sm red" data-act="syl-del" data-v="${e.id}">${ic('trash', 16)}মুছুন</button><button class="btn sm pink" data-act="syl-edit" data-v="${e.id}">${ic('edit', 16)}সম্পাদনা</button></div>`);
+};
+ACT['syl-del'] = async el => {
+  const e = DB.syllabus.find(x => x.id === el.dataset.v); if (!e) return;
+  if (!await confirmBox({ title: 'সিলেবাস মুছবেন?', msg: `"${e.title}" ও এর সব ফাইল মুছে যাবে।`, ok: 'মুছুন', danger: true })) return;
+  await removeOwnerFiles('syl:' + e.id); DB.syllabus = DB.syllabus.filter(x => x.id !== e.id); await save('syllabus'); await closeSheet(); rerender(); sylPublish(true);
+};
+function sylAfterFile(owner) { rerender(); sylPublish(true); setTimeout(() => ACT['syl-open']({ dataset: { v: owner.slice(4) } }), 200); }
+ACT['syl-sync'] = () => sylPublish(false);
+async function sylPublish(silent) {
+  if (!(CLOUD.on && CLOUD.admin && CL.db)) { if (!silent) toast('অনলাইন অ্যাডমিন লগইন ছাড়া প্রকাশ হয় না', 'info'); return; }
+  try {
+    const ents = DB.syllabus.filter(e => e.pub), docs = CL.db.collection('m/main/syl'), fcol = CL.db.collection('m/main/sylf'), keepF = new Set(), ops = []; let fchg = false, skipped = 0;
+    for (const e of ents) {
+      const fl = [];
+      for (const f of DB.files.filter(x => x.owner === 'syl:' + e.id)) {
+        if (f.size > FILE_CLOUD_MAX) { skipped++; continue; }
+        keepF.add(f.id); fl.push({ id: f.id, name: f.name, mime: f.mime, size: f.size });
+        if (!f.pubd) { const b = await getFileBlob(f.id); if (b) { await fcol.doc(f.id).set({ id: f.id, name: f.name, mime: f.mime, b64: await clB64(b) }); f.pubd = true; fchg = true; } }
+      }
+      ops.push(['s', docs.doc(e.id), { id: e.id, cls: e.cls || '', title: e.title || '', text: e.text || '', files: fl, at: Date.now() }]);
+    }
+    const ids = new Set(ents.map(e => e.id)); (await docs.get()).docs.forEach(d => { if (!ids.has(d.id)) ops.push(['d', d.ref]); });
+    (await fcol.get()).docs.forEach(d => { if (!keepF.has(d.id)) ops.push(['d', d.ref]); });
+    for (let i = 0; i < ops.length; i += 400) { const b = CL.db.batch(); ops.slice(i, i + 400).forEach(o => o[0] === 's' ? b.set(o[1], o[2]) : b.delete(o[1])); await b.commit(); }
+    if (fchg) await save('files');
+    if (!silent) toast(skipped ? 'হালনাগাদ হয়েছে (' + N(skipped) + ' টি বড় ফাইল বাদ)' : 'অভিভাবকদের জন্য হালনাগাদ হয়েছে ✓');
+  } catch (e) { console.log('syl publish', e); if (!silent) toast('হালনাগাদ করা যায়নি', 'err'); }
+}
+/* ---- অভিভাবক পোর্টাল ---- */
+const PSY = { list: [], cls: null };
+ROUTES.psyllabus = { tab: 'home', cls: 'applyv', render() {
+  const I = apInfo(); if (!secOn(I, 'syllabus')) return { hdr: '', body: pubHead(I, 1) + closedBox() };
+  return { hdr: '', body: pubHead(I, 1) + `<div id="syTop"></div><div id="syO"><div class="card" style="text-align:center">লোড হচ্ছে…</div></div>`, after: async () => {
+    try {
+      if (cloudPub()) PSY.list = (await tmo(CL.db.collection('m/main/syl').get(), 12000)).docs.map(d => d.data());
+      else PSY.list = DB.syllabus.filter(e => e.pub).map(e => Object.assign({}, e, { files: DB.files.filter(f => f.owner === 'syl:' + e.id).map(f => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })) }));
+    } catch (e) { PSY.list = []; }
+    if (PSY.cls === null) { let k = ''; try { const c = (kidsSaved() || [])[0]; if (c) { const x = await pdKidFetch(c); k = x ? x.cls : ''; } } catch (e) {} PSY.cls = k || ''; }
+    psyDraw();
+  } };
+} };
+function psyDraw() {
+  const I = apInfo(), cl = (I.classes && I.classes.length ? I.classes : classes());
+  $('#syTop').innerHTML = chips([['', 'সব']].concat(cl.map(c => [c, c])), PSY.cls, 'psy-cls', 'scroll');
+  const l = PSY.list.filter(e => !PSY.cls || e.cls === PSY.cls || !e.cls).sort((a, b) => (a.cls || '').localeCompare(b.cls || ''));
+  $('#syO').innerHTML = l.length ? l.map(e => `<div class="card"><h3>${ic('file', 20)}${esc(e.title || 'সিলেবাস')}</h3><p class="hint" style="margin:0 0 8px">${esc(e.cls || 'সব শ্রেণি')}</p>
+    ${e.text ? `<p style="white-space:pre-wrap;line-height:1.85;margin:0 0 10px">${esc(e.text)}</p>` : ''}
+    ${(e.files || []).map(f => `<button class="btn block ghost" style="margin-top:6px" data-act="psy-file" data-v="${f.id}" data-n="${esc(f.name)}" data-m="${esc(f.mime)}">${ic(f.mime === 'application/pdf' ? 'file' : 'image', 18)}${esc(f.name)}</button>`).join('')}</div>`).join('')
+    : emptyBox('file', 'এই শ্রেণির সিলেবাস এখনো দেওয়া হয়নি');
+}
+ACT['psy-cls'] = el => { PSY.cls = el.dataset.v; psyDraw(); };
+ACT['psy-file'] = async el => {
+  try {
+    let blob; if (cloudPub()) { const d = await tmo(CL.db.doc('m/main/sylf/' + el.dataset.v).get(), 15000); if (!d.exists) throw 0; const x = d.data(), bin = atob(x.b64 || ''), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], { type: x.mime }); } else blob = await getFileBlob(el.dataset.v);
+    if (!blob) throw 0;
+    if ((el.dataset.m || '').startsWith('image/')) { const url = await blobToDataURL(blob); openSheet(el.dataset.n || 'ছবি', `<img src="${url}" style="width:100%;border-radius:10px" alt=""><div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বন্ধ</button></div>`); }
+    else { const w = window.open(URL.createObjectURL(blob), '_blank'); if (!w) downloadBlob(blob, el.dataset.n || 'syllabus.pdf'); }
+  } catch (e) { toast('ফাইল খোলা যায়নি', 'err'); }
+};
+
 /* =====================================================================
    অভিভাবক পোর্টাল (লগইন ছাড়া) + অনলাইন ভর্তি
    • লিংক: <অ্যাপের ঠিকানা>#/portal — অভিভাবকরা শুধু অ্যাডমিনের চালু করা অংশগুলো দেখেন
    • ভর্তি আবেদন → অ্যাডমিন "ভর্তি নিন" → সহজ পাতা: আবেদনের তথ্য (ওপরে) + ফাঁকা ঘর (নিচে) → ছাত্র তৈরি
    • "দেখানো / লুকানো": অ্যাডমিন পোর্টালের যেকোনো অংশ ও অ্যাপের হোম বাটন লুকাতে পারেন
    ===================================================================== */
-const PUBR = ['portal', 'apply', 'pnotices', 'pdiary', 'pabout', 'pteachers', 'pstats', 'pchild'];
-const PUB_SECS = [['apply', 'ভর্তি আবেদন', 'plus', 'green'], ['notices', 'নোটিশ', 'mega', 'red'], ['diary', 'দৈনিক পড়া', 'book', 'indigo'], ['about', 'মাদ্রাসা পরিচিতি', 'dome', 'lime'],
+const PUBR = ['portal', 'apply', 'pnotices', 'pdiary', 'pabout', 'pteachers', 'pstats', 'pchild', 'psyllabus'];
+const PUB_SECS = [['apply', 'ভর্তি আবেদন', 'plus', 'green'], ['notices', 'নোটিশ', 'mega', 'red'], ['diary', 'দৈনিক পড়া', 'book', 'indigo'], ['syllabus', 'সিলেবাস', 'file', 'teal'], ['about', 'মাদ্রাসা পরিচিতি', 'dome', 'lime'],
   ['teachers', 'শিক্ষকবৃন্দ', 'users', 'blue'], ['stats', 'মাদ্রাসা এক নজরে', 'file', 'purple'], ['child', 'আমার সন্তান', 'user', 'orange']];
 const CHILD_SECS = [['c_info', 'ছাত্রের তথ্য'], ['c_att', 'হাজিরা'], ['c_fee', 'মাসিক ফি'], ['c_res', 'রেজাল্ট']];
 const PUB_OFF = ['teachers', 'stats', 'child', 'c_att', 'c_fee', 'c_res', 'ack'];   /* শুরুতে বন্ধ; বাকিগুলো চালু */
-const HOME_TILES = [['students', 'ছাত্র'], ['teachers', 'শিক্ষক'], ['attendance', 'হাজিরা'], ['tile-fee', 'মাসিক ফি'], ['results', 'রেজাল্ট'], ['tile-fin', 'আয়-ব্যয়'], ['notices', 'নোটিশ'], ['diary', 'দৈনিক পড়া'], ['about', 'মাদ্রাসা পরিচিতি'], ['idcards', 'আইডি কার্ড'], ['reports', 'রিপোর্ট']];
+const HOME_TILES = [['students', 'ছাত্র'], ['teachers', 'শিক্ষক'], ['attendance', 'হাজিরা'], ['tile-fee', 'মাসিক ফি'], ['results', 'রেজাল্ট'], ['tile-fin', 'আয়-ব্যয়'], ['notices', 'নোটিশ'], ['diary', 'দৈনিক পড়া'], ['syllabus', 'সিলেবাস'], ['about', 'মাদ্রাসা পরিচিতি'], ['idcards', 'আইডি কার্ড'], ['reports', 'রিপোর্ট']];
 let PUB = null, PUBD = { notices: null, diary: null };
 const apPublic = () => document.body.classList.contains('pub');
 const secOn = (info, k) => { const v = (info.sec || {})[k]; return v === undefined ? !PUB_OFF.includes(k) : v !== false; };
