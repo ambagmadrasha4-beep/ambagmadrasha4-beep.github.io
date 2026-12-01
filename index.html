@@ -2706,7 +2706,7 @@ const clErr = e => AUTH_ERR[e && e.code] || ('সমস্যা হয়েছ
 const GICON = `<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>`;
 function authShow(inner) {
   const r = $('#authRoot'); r.classList.add('show');
-  r.innerHTML = `<div class="au"><span class="logo">${logoSVG(88, 'au')}</span><h1>${esc(SET().name)}</h1><p class="sub">${esc(SET().sub)}</p>${inner}</div>`;
+  r.innerHTML = `<div class="au"><span class="logo">${logoSVG(88, 'au')}</span><h1>${esc(SET().name)}</h1><p class="sub">${esc(SET().sub)}</p>${inner}<button class="btn block ghost" style="margin-top:12px" data-act="go-portal">অভিভাবক? লগইন ছাড়াই ঢুকুন</button></div>`;
   const b = $('#boot'); if (b) b.classList.add('gone');
 }
 const authHide = () => { const r = $('#authRoot'); r.classList.remove('show'); r.innerHTML = ''; };
@@ -3369,9 +3369,11 @@ const closedBox = I => `<div class="card" style="text-align:center">এই অ�
 /* ---------- পোর্টাল হোম ---------- */
 ROUTES.portal = { tab: 'home', cls: 'applyv', render() {
   const I = apInfo(), on = PUB_SECS.filter(([k]) => secOn(I, k) && !(k === 'apply' && I.admOpen === false));
-  const body = `${pubHead(I)}<div class="ghome">${on.map(([k, t, i, c]) => `<a class="gi" href="#/${k === 'apply' ? 'apply' : 'p' + k}" style="${cv(c)}"><span class="ig">${ic(i, 28)}</span><span class="gl">${t}</span></a>`).join('')}</div>
+  const kidTop = secOn(I, 'child') && !kidsSaved().length ? `<a class="card" href="#/pchild" style="display:flex;align-items:center;gap:12px;border-color:#7ee2a8;text-decoration:none;color:inherit">${ic('user', 28)}<div style="flex:1"><b>আপনার সন্তানের তথ্য দেখুন</b><div class="hint" style="margin:0">নাম ও মোবাইল নম্বর দিন — হাজিরা, ফি, রেজাল্ট</div></div>${ic('next', 20)}</a>` : '';
+  const body = `${pubHead(I)}${kidTop}<div class="ghome">${on.map(([k, t, i, c]) => `<a class="gi" href="#/${k === 'apply' ? 'apply' : 'p' + k}" style="${cv(c)}"><span class="ig">${ic(i, 28)}</span><span class="gl">${t}</span></a>`).join('')}</div>
     ${on.length ? '' : '<div class="card" style="text-align:center">এখন দেখানোর মতো কিছু চালু নেই।</div>'}
     ${typeof pushCard === 'function' ? pushCard() : ''}
+    ${apPublic() ? '<button class="lnk" style="display:block;margin:14px auto 0;opacity:.7" data-act="staff-login">শিক্ষক / কর্মী? লগইন করুন</button>' : ''}
     ${(I.phone || I.address) ? `<div class="card ap-contact">${I.phone ? `<div>${ic('phone', 18)} <a href="tel:${esc(I.phone)}">${D(esc(I.phone))}</a></div>` : ''}${I.address ? `<div>${ic('pin', 18)} ${esc(I.address)}</div>` : ''}</div>` : ''}`;
   return { hdr: '', body };
 } };
@@ -3389,6 +3391,37 @@ ROUTES.pnotices = { tab: 'home', cls: 'applyv', render() {
 } };
 ACT['pn-open'] = el => { const n = (PUBD.notices || []).find(x => x.id === el.dataset.v); if (!n) return;
   openSheet('নোটিশ', `<div class="viewer"><h3 style="font-family:var(--f-head);font-size:22px;margin-bottom:4px">${esc(n.title)}</h3><p class="sb" style="color:var(--muted);margin-bottom:14px">${fmtDate(n.date)}</p>${n.img ? `<img src="${n.img}" alt="">` : ''}<p style="white-space:pre-wrap;line-height:1.7;font-size:16px">${esc(n.body || '')}</p></div>`); };
+/* ---------- সন্তান খোঁজা: নাম + অভিভাবকের মোবাইল (লগইন ছাড়া) ---------- */
+const nameKey = n => searchKey(n).replace(/য়|য়/g, 'য').replace(/[ো]/g, 'ু').replace(/[ী]/g, 'ি').replace(/[ূ]/g, 'ু').replace(/[শষ]/g, 'স').replace(/ণ/g, 'ন').replace(/া/g, '').replace(/[^a-z0-9ঀ-৿]/g, '');
+const mobKey = m => toEn(m || '').replace(/\D/g, '').slice(-10);
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 40); }
+const plookId = (n, m) => sha('amvag|' + nameKey(n) + '|' + mobKey(m));
+async function kidFind(name, mob) {
+  if (nameKey(name).length < 2 || mobKey(mob).length < 10) return [];
+  try {
+    if (cloudPub()) { const r = await tmo(CL.db.doc('m/main/plook/' + await plookId(name, mob)).get()); return r.exists ? (r.data().codes || []) : []; }
+    return DB.students.filter(s => s.pcode && nameKey(s.name) === nameKey(name) && mobKey(s.mobile) === mobKey(mob)).map(s => s.pcode);
+  } catch (e) { return []; }
+}
+const kidsSaved = () => { try { return JSON.parse(localStorage.getItem('amvag_kids') || '[]'); } catch (e) { return []; } };
+const kidsSave = codes => { try { const all = [...new Set(codes.concat(kidsSaved()))].slice(0, 8); localStorage.setItem('amvag_kids', JSON.stringify(all)); if (codes[0]) localStorage.setItem('amvag_kid', codes[0]); } catch (e) {} };
+const kidIdForm = (t, sub) => `<div class="card"><h3>${ic('user', 20)}সন্তানের নাম ও মোবাইল</h3><p class="hint" style="margin:0 0 8px">${sub}</p>
+  ${fld('সন্তানের নাম', inp('kf_name', '', 'autocomplete="off"'))}
+  ${fld('অভিভাবকের মোবাইল (ভর্তির সময় দেওয়া নম্বর)', inp('kf_mob', '', 'type="tel" inputmode="numeric" maxlength="14" placeholder="01XXXXXXXXX"'))}
+  <div class="btnrow end"><button class="btn pink" data-act="kid-find" data-t="${t}">${ic('eye', 20)}দেখুন</button></div>
+  <div id="kf_msg"></div>
+  <button class="lnk" style="display:block;margin:8px auto 0" data-act="kid-codebox">কোড আছে? কোড দিয়ে দেখুন</button>
+  <div id="kf_code" style="display:none;margin-top:8px">${inp('kf_c', '', 'autocomplete="off" autocapitalize="characters" maxlength="8" style="text-transform:uppercase;letter-spacing:3px;text-align:center" placeholder="৮ অক্ষরের কোড"')}<div class="btnrow end"><button class="btn ghost" data-act="kid-find" data-t="${t}" data-c="1">কোড দিয়ে দেখুন</button></div></div></div>`;
+ACT['kid-codebox'] = () => { const e = $('#kf_code'); if (e) e.style.display = e.style.display === 'none' ? '' : 'none'; };
+ACT['kid-find'] = async el => {
+  const t = el.dataset.t, m = $('#kf_msg'); let codes = [];
+  if (m) m.innerHTML = '<p class="hint" style="text-align:center">খোঁজা হচ্ছে…</p>';
+  if (el.dataset.c) { const c = V('kf_c').trim().toUpperCase(); const k = c.length === 8 ? await pdKidFetch(c) : null; if (k) codes = [c]; }
+  else codes = await kidFind(V('kf_name'), V('kf_mob'));
+  if (!codes.length) { if (m) m.innerHTML = `<div class="card" style="border-color:#e8a09a;margin:8px 0"><b style="color:#c0392b">পাওয়া যায়নি</b><p class="hint" style="margin:6px 0 0;line-height:1.7">নাম ও মোবাইল ঠিক আছে কিনা দেখুন। মোবাইল সেই নম্বর হতে হবে যা ভর্তির সময় মাদ্রাসায় দেওয়া হয়েছিল। না মিললে মাদ্রাসায় জানান বা কোড দিয়ে দেখুন।</p></div>`; return; }
+  kidsSave(codes);
+  if (t === 'd') { PD.kid = await pdKidFetch(codes[0]); PD.acks = {}; await pdAcks(); pdDraw(); } else { KID.codes = kidsSaved(); KID.cur = codes[0]; kidDraw(); }
+};
 /* ---- পড়া দেখেছি: নিশ্চিতকরণ (কোড দিয়ে, সেদিনই) ---- */
 const ACKL = [];
 const ackCloud = () => typeof CL !== 'undefined' && CL.db && (apPublic() || (typeof CLOUD !== 'undefined' && CLOUD.on));
@@ -3426,7 +3459,7 @@ function pdDraw() {
   const vis = kid ? all.filter(x => x.cls === kid.cls || !x.cls) : all, days = [...new Set(vis.map(x => x.date))].sort().reverse();
   if (!PD.d || !days.includes(PD.d)) PD.d = days[0] || '';
   $('#pKid').innerHTML = !ackOn ? '' : kid ? `<div class="card" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(kid.name)}</b><div class="hint" style="margin:0">${esc(kid.cls)} • শুধু এই শ্রেণির পড়া দেখাচ্ছে</div></div><button class="btn sm ghost" data-act="pd-kidx">বদলান</button></div>`
-    : `<div class="card"><h3>${ic('lock', 20)}সন্তানের কোড (পড়া দেখেছি বাটনের জন্য)</h3><p class="hint" style="margin:0 0 8px">কোড দিলে শুধু সন্তানের শ্রেণির পড়া দেখাবে এবং প্রতিদিন "দেখেছি" নিশ্চিত করা যাবে।</p>${inp('pd_code', '', 'autocomplete="off" autocapitalize="characters" maxlength="8" style="text-transform:uppercase;letter-spacing:3px;text-align:center" placeholder="৮ অক্ষরের কোড"')}<div class="btnrow end"><button class="btn pink" data-act="pd-kid">কোড দিন</button></div></div>`;
+    : kidIdForm('d', 'নাম ও মোবাইল দিলে শুধু সন্তানের শ্রেণির পড়া দেখাবে এবং প্রতিদিন "দেখেছি" নিশ্চিত করা যাবে।');
   const l = vis.filter(x => x.date === PD.d).sort((a, b) => (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.cls || '').localeCompare(b.cls || '', 'bn')), t = todayISO();
   $('#pCls').innerHTML = days.length ? `<div class="chips">${days.slice(0, 14).map(d => `<button class="chip ${d === PD.d ? 'on' : ''}" data-act="pd-day" data-v="${d}">${D(d.slice(8))}/${D(d.slice(5, 7))}</button>`).join('')}</div>` : '';
   const ackBox = x => { if (!kid) return ''; const at = PD.acks[x.id];
@@ -3576,7 +3609,7 @@ ROUTES.visibility = { tab: 'more', render() {
       ${kid ? CHILD_SECS.map(([k, t]) => row('vis-sec', k, t, secOn(I, k))).join('') : ''}</div>
     <div class="card"><h3>${ic('book', 20)}দৈনিক পড়ায় অভিভাবকের নিশ্চিতকরণ</h3><p class="hint" style="margin:0 0 6px">অভিভাবক সন্তানের কোড দিয়ে "পড়া দেখেছি" বাটন চাপবেন, সেদিনই। কে দেখেছেন আর কে অবহেলা করেছেন তা দৈনিক পড়া → যাচাই পাতায় দেখা যায়।</p>
       ${row('vis-sec', 'ack', 'পড়া দেখেছি বাটন', secOn(I, 'ack'))}
-      ${kid || secOn(I, 'ack') ? `<div class="btnrow" style="margin-top:12px"><button class="btn sm blue" data-act="kid-sync">${ic('share', 16)}সব ছাত্রের তথ্য হালনাগাদ</button><button class="btn sm gold" data-act="kid-pdf">${ic('print', 16)}কোডের তালিকা (PDF)</button></div><p class="hint">কোড দিয়ে ঢোকার জন্য প্রত্যেক অভিভাবককে কোড দিতে হবে। তথ্য নিজে থেকেও হালনাগাদ হয়।</p>` : ''}</div>
+      ${kid || secOn(I, 'ack') ? `<div class="btnrow" style="margin-top:12px"><button class="btn sm blue" data-act="kid-sync">${ic('share', 16)}সব ছাত্রের তথ্য হালনাগাদ</button><button class="btn sm ghost" data-act="kid-nomob">${ic('phone', 16)}মোবাইল নেই (${N(DB.students.filter(x => mobKey(x.mobile).length < 10).length)})</button><button class="btn sm gold" data-act="kid-pdf">${ic('print', 16)}কোডের তালিকা (PDF)</button></div><p class="hint">কোড দিয়ে ঢোকার জন্য প্রত্যেক অভিভাবককে কোড দিতে হবে। তথ্য নিজে থেকেও হালনাগাদ হয়।</p>` : ''}</div>
     <div class="card"><h3>${ic('sliders', 20)}অ্যাপের হোম বাটন</h3><p class="hint" style="margin:0 0 6px">যে অংশ ব্যবহার করেন না, লুকিয়ে রাখুন — সবার ফোনেই হোম থেকে সরে যাবে।</p>
       ${HOME_TILES.map(([k, t]) => row('vis-tile', k, t, !hide[k])).join('')}</div>`;
   return { hdr, body };
@@ -3632,12 +3665,17 @@ async function kidPublish(silent) {
     const old = await col.get(), keep = new Set(on ? DB.students.map(s => s.pcode) : []);
     const ops = []; DB.students.forEach(s => { if (on) ops.push(['s', s.pcode, kidSnap(s, I)]); });
     old.docs.forEach(d => { if (!keep.has(d.id)) ops.push(['d', d.id]); });
-    for (let i = 0; i < ops.length; i += 400) { const b = CL.db.batch(); ops.slice(i, i + 400).forEach(o => o[0] === 's' ? b.set(col.doc(o[1]), o[2]) : b.delete(col.doc(o[1]))); await b.commit(); }
+    const pl = CL.db.collection('m/main/plook'), lk = {};
+    if (on) for (const s of DB.students) { if (mobKey(s.mobile).length >= 10 && nameKey(s.name).length >= 2) { const h = await plookId(s.name, s.mobile); (lk[h] = lk[h] || []).push(s.pcode); } }
+    const oldL = await pl.get(); oldL.docs.forEach(d => { if (!lk[d.id]) ops.push(['x', d.id]); });
+    Object.keys(lk).forEach(h => ops.push(['l', h, { codes: lk[h], at: Date.now() }]));
+    for (let i = 0; i < ops.length; i += 400) { const b = CL.db.batch(); ops.slice(i, i + 400).forEach(o => o[0] === 's' ? b.set(col.doc(o[1]), o[2]) : o[0] === 'l' ? b.set(pl.doc(o[1]), o[2]) : o[0] === 'x' ? b.delete(pl.doc(o[1])) : b.delete(col.doc(o[1]))); await b.commit(); }
     try { localStorage.setItem('amvag_kidsync', String(Date.now())); } catch (e) {}
     if (!silent) toast('অভিভাবকদের তথ্য হালনাগাদ হয়েছে ✓');
   } catch (e) { console.log('kid publish', e); if (!silent) toast('হালনাগাদ করা যায়নি', 'err'); }
 }
 ACT['kid-sync'] = () => kidPublish(false);
+ACT['kid-nomob'] = () => { const l = DB.students.filter(x => mobKey(x.mobile).length < 10); openSheet('অভিভাবকের মোবাইল নেই / ভুল', `<p class="hint" style="margin:0 0 8px">এই ছাত্রদের অভিভাবক নাম-মোবাইল দিয়ে ঢুকতে পারবেন না (কোড দিয়ে পারবেন)। ছাত্রের তথ্যে সঠিক নম্বর দিন।</p>${l.length ? l.map(x => `<div class="kv"><span>${esc(x.name)}</span><b>${esc(x.cls)}${x.roll ? ' • ' + D(x.roll) : ''}</b></div>`).join('') : '<p class="hint">সবার নম্বর আছে ✓</p>'}<div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বন্ধ</button></div>`); };
 ACT['kid-pdf'] = () => { if (kidEnsure()) save('students'); const l = DB.students.slice().sort((a, b) => classes().indexOf(a.cls) - classes().indexOf(b.cls) || (parseInt(toEn(a.roll)) || 0) - (parseInt(toEn(b.roll)) || 0));
   const pages = tableDoc({ title: 'অভিভাবক কোডের তালিকা', sub: apLink(), head: [{ label: 'ক্রম', align: 'center', w: 8 }, { label: 'নাম', w: 38 }, { label: 'শ্রেণি', w: 22 }, { label: 'রোল', align: 'center', w: 8 }, { label: 'কোড', w: 24 }],
     rows: l.map((s, i) => ['<div style="text-align:center">' + D(i + 1) + '</div>', esc(s.name), esc(s.cls), '<div style="text-align:center">' + D(esc(s.roll || '')) + '</div>', `<b style="letter-spacing:2px">${s.pcode}</b>`]) });
@@ -3658,21 +3696,27 @@ function kidCard(s) {
 ACT['kid-copy'] = async el => { const s = stuById(el.dataset.v); if (!s) return; try { await navigator.clipboard.writeText(kidShareText(s)); toast('কপি হয়েছে ✓'); } catch (e) { toast(s.pcode, 'ok', 6000); } };
 ACT['kid-wa'] = el => { const s = stuById(el.dataset.v); if (s) window.open('https://wa.me/' + (normPhone(s.mobile) || '') + '?text=' + encodeURIComponent(kidShareText(s)), '_blank'); };
 
+const KID = { codes: [], cur: '' };
 ROUTES.pchild = { tab: 'home', cls: 'applyv', render() {
   const I = apInfo(); if (!secOn(I, 'child')) return { hdr: '', body: pubHead(I, 1) + closedBox() };
-  let sv = ''; try { sv = localStorage.getItem('amvag_kid') || ''; } catch (e) {}
-  return { hdr: '', body: pubHead(I, 1) + `<div class="card"><h3>${ic('lock', 20)}সন্তানের কোড</h3><p class="hint" style="margin:0 0 8px">মাদ্রাসা থেকে পাওয়া ৮ অক্ষরের কোডটি লিখুন।</p>
-    ${inp('kid_code', sv, 'autocomplete="off" autocapitalize="characters" maxlength="8" style="text-transform:uppercase;letter-spacing:3px;text-align:center"')}
-    <div class="btnrow end"><button class="btn pink" data-act="kid-go">${ic('eye', 20)}দেখুন</button></div></div><div id="kidOut"></div>`, after: () => { if (sv) kidShow(sv); } };
+  KID.codes = kidsSaved(); KID.cur = KID.cur || KID.codes[0] || '';
+  return { hdr: '', body: pubHead(I, 1) + '<div id="kidTop"></div><div id="kidOut"></div>', after: () => kidDraw() };
 } };
-ACT['kid-go'] = () => kidShow(V('kid_code'));
+async function kidDraw() {
+  const top = $('#kidTop'); if (!top) return;
+  if (!KID.codes.length) { top.innerHTML = kidIdForm('c', 'সন্তানের নাম ও ভর্তির সময় দেওয়া মোবাইল নম্বর লিখুন। একবার দিলে এই ফোনে মনে থাকবে।'); $('#kidOut').innerHTML = ''; return; }
+  const names = await Promise.all(KID.codes.map(async c => { const k = await pdKidFetch(c); return [c, k ? k.name : c]; }));
+  top.innerHTML = `<div class="chips">${names.map(([c, n]) => `<button class="chip ${c === KID.cur ? 'on' : ''}" data-act="kid-pick" data-v="${c}">${esc(n)}</button>`).join('')}<button class="chip" data-act="kid-more">+ আরেক সন্তান</button></div><div id="kidAdd"></div>`;
+  kidShow(KID.cur || KID.codes[0]);
+}
+ACT['kid-pick'] = el => { KID.cur = el.dataset.v; kidDraw(); };
+ACT['kid-more'] = () => { const e = $('#kidAdd'); if (e) e.innerHTML = kidIdForm('c', 'আরেক সন্তানের নাম ও মোবাইল দিন।'); };
 async function kidShow(code) {
   code = String(code || '').trim().toUpperCase(); const out = $('#kidOut'); if (!out) return;
   if (code.length < 8) { out.innerHTML = '<div class="card" style="text-align:center">কোড ৮ অক্ষরের হবে।</div>'; return; }
   out.innerHTML = '<div class="card" style="text-align:center">লোড হচ্ছে…</div>'; let d = null;
   try { if (cloudPub()) { const r = await tmo(CL.db.doc('m/main/pstu/' + code).get()); d = r.exists ? r.data() : null; } else { const s = DB.students.find(x => x.pcode === code); d = s ? kidSnap(s, infoNow()) : null; } } catch (e) { d = null; }
   if (!d) { out.innerHTML = '<div class="card" style="text-align:center">এই কোডে কোনো ছাত্র পাওয়া যায়নি। কোডটি আবার দেখুন।</div>'; return; }
-  try { localStorage.setItem('amvag_kid', code); } catch (e) {}
   const sc = d.sec || {}, I = apInfo(), sc2 = k => secOn(I, k) && sc[k.slice(2)];
   let h = `<div class="card" style="text-align:center"><h2 style="margin:0 0 4px">${esc(d.name)}</h2><p class="hint" style="margin:0">${esc(d.cls)}${d.roll ? ' • রোল ' + D(esc(d.roll)) : ''}</p></div>`;
   if (sc2('c_info')) h += `<div class="card"><h3>${ic('user', 20)}ছাত্রের তথ্য</h3>${kv('পিতা', d.father)}${kv('মাতা', d.mother)}${kv('থাকা', d.res)}${kv('ভর্তির তারিখ', d.joinDate ? fmtDate(d.joinDate) : '')}</div>`;
@@ -3913,6 +3957,7 @@ function welcome() {
   catch (e) { console.error(e); $('#boot').innerHTML = `<div class="bootbox"><h2>ডেটা খোলা যায়নি</h2><p style="color:var(--muted);padding:10px 24px">ব্রাউজারের প্রাইভেট মোড বন্ধ করে আবার চেষ্টা করুন।<br>${esc(e && e.message || '')}</p></div>`; return; }
   applyTheme();
   if (SET().pin) { $('#boot').classList.add('gone'); await unlock(); }
+  try { if (localStorage.getItem('amvag_parent') === '1' && (!location.hash || location.hash === '#/home')) history.replaceState(null, '', '#/portal'); } catch (e) {}
   if (!location.hash) history.replaceState(null, '', '#/home');
   if (/^#\/(portal|apply|pnotices|pdiary|pabout)/.test(location.hash)) { document.body.classList.add('pub'); try { await apPublicInit(); } catch (e) { console.error(e); } }
   else {
@@ -4084,6 +4129,10 @@ async function pushOffer(title, body, cls) {
   if (await confirmBox({ title: 'নোটিফিকেশন পাঠাবেন?', msg: 'অভিভাবকদের ফোনের নোটিফিকেশন বারে জানানো হবে।', ok: 'হ্যাঁ, পাঠান', cancel: 'এখন নয়' })) pushSheet(title, (body || '').slice(0, 150), cls || '');
 }
 document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { if (pushId() && !apPublic()) { pushInit(); } } catch (e) {} }, 2500));
+
+/* অভিভাবক: লগইন ছাড়া পোর্টাল — এই ফোনে মনে রাখে, পরেরবার সরাসরি পোর্টালে খোলে */
+ACT['go-portal'] = () => { try { localStorage.setItem('amvag_parent', '1'); } catch (e) {} location.hash = '#/portal'; location.reload(); };
+ACT['staff-login'] = () => { try { localStorage.removeItem('amvag_parent'); } catch (e) {} location.hash = '#/home'; location.reload(); };
 
 
 </script>
