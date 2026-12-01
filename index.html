@@ -872,6 +872,18 @@ input[type=date]::after{content:'▾';position:absolute;right:14px;top:50%;trans
 
 .prev.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:none}.prev.two img{width:100%;margin:0}
 
+input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent;text-shadow:none}
+input[type=date]::-webkit-datetime-edit-fields-wrapper,input[type=date]::-webkit-datetime-edit-text,input[type=date]::-webkit-datetime-edit-day-field,input[type=date]::-webkit-datetime-edit-month-field,input[type=date]::-webkit-datetime-edit-year-field{opacity:0;color:transparent}
+input[type=date]::before{-webkit-text-fill-color:var(--text);white-space:nowrap}
+input[type=date]:not([data-bn])::before,input[type=date][data-bn='']::before{-webkit-text-fill-color:var(--muted)}
+.dnav input[type=date]::before{left:50%;transform:translate(-50%,-50%)}
+.dnav input[type=date]{text-align:center}
+/* তারিখ: শুধু বাংলা — দেশি লেখা পুরোপুরি বাদ */
+input[type=date]{-webkit-appearance:none;appearance:none;font-size:0!important;line-height:0}
+input[type=date]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit-fields-wrapper,input[type=date]::-webkit-inner-spin-button,input[type=date]::-webkit-calendar-picker-indicator{display:none!important;-webkit-appearance:none}
+input[type=date]::before{font-size:16px!important;line-height:1.2;font-family:inherit;z-index:1}
+input[type=date]::after{font-size:14px;line-height:1}
+
 </style>
 
 <div id="boot"><div class="bootbox"><span id="bootLogo"></span><h2>জামিয়া আবু তাওয়ামা (রহ.)<br>আমবাগ কওমি মাদ্রাসা</h2><div class="spin"></div></div></div>
@@ -1056,7 +1068,10 @@ const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0;
 const ini = name => (Array.from(nz(name).trim())[0] || '?');
 const GR = p => p >= 90 ? 'A+' : p >= 80 ? 'A' : p >= 70 ? 'B' : p >= 60 ? 'C' : p >= 50 ? 'D' : 'F';
 const GC = g => ({ 'A+': '#2f6bff', 'A': '#2f9bff', 'B': '#22c58b', 'C': '#f2b53a', 'D': '#f08a3a', 'F': '#ef5a5a' }[g] || '#889');
-const classes = () => SET().classes;
+const classes = () => {   /* আগের ডিফল্ট তালিকা (শিশু ছাড়া) থাকলে 'শিশু' সবার আগে যোগ হয় */
+  const c = SET().classes; if (Array.isArray(c) && c.map(x => nz(String(x))).join('|') === DEF_CLASSES.slice(1).map(nz).join('|')) c.unshift(DEF_CLASSES[0]);
+  return c;
+};
 const byName = (a, b) => nz(a.name).localeCompare(nz(b.name), 'bn');
 const numSort = (a, b) => (parseInt(toEn(a.roll)) || 1e9) - (parseInt(toEn(b.roll)) || 1e9) || byName(a, b);
 const normPhone = p => { let n = toEn(p).replace(/[^0-9]/g, ''); if (n.startsWith('880')) return n; if (n.startsWith('0')) return '88' + n; return n; };
@@ -1256,7 +1271,7 @@ window.addEventListener('popstate', () => {
 const ACT = {}, INP = {}, CHG = {};
 /* দর্শক (viewer) যেসব বাটন চাপতে পারবে */
 const TCH_OK = /^(diary-new|diary-save|diary-del|diary-open|dy-pub|op-anon|op-send|tch-mine|tch-edit|tch-save|photo-cam|photo-gal|photo-del|sheet-x)$/;
-const READ_OK = /^(ap-info|ap-submit|ap-again|pn-open|pd-day|diary-day|diary-cls|diary-goto|diary-open|go|back|sheet-x|sheet-bg|stu-open|tch-open|stu-cls|stu-res|att-type|att-cls|att-res|att-day|money-tab|fee-cls|fin-t|res-cls|notice-open|notice-share|file-open|file-dl|file-view|file-share|pdf-(?!save)|rep-|ids-|tile-|home-cls|no-phone|sd-year|set-theme|set-digits|set-hj|install|ios-hide|app-refresh|pin-|lock-now|scan-|bk-export|csv|auth-|logout|hero-|cloud-retry)/;
+const READ_OK = /^(ap-info|ap-submit|ap-again|pn-open|pd-day|diary-day|diary-cls|diary-goto|diary-open|go|back|sheet-x|sheet-bg|stu-open|tch-open|stu-cls|stu-res|att-type|att-cls|att-res|att-day|money-tab|fee-cls|fin-t|res-cls|notice-open|notice-share|file-open|file-dl|file-view|file-share|pdf-(?!save)|rep-|ids-|tile-|home-cls|no-phone|sd-year|set-theme|set-digits|set-hj|install|ios-hide|app-refresh|pin-|lock-now|scan-|bk-export|csv|auth-|push-|logout|hero-|cloud-retry)/;
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const fn = ACT[el.dataset.act];
@@ -2506,7 +2521,7 @@ ACT['notice-save'] = async () => {
   if (!V('n_title')) { toast('শিরোনাম লিখুন', 'err'); return; }
   const o = { title: V('n_title'), body: ($('#n_body').value || '').trim(), date: V('n_date') || todayISO(), img: FORM.img || '', pin: !!FORM.pin, pub: !!FORM.pub };
   if (FORM.id) Object.assign(DB.notices.find(x => x.id === FORM.id), o); else DB.notices.push(Object.assign({ id: uid() }, o));
-  await save('notices'); await closeSheet(); toast('নোটিশ সংরক্ষিত ✓'); rerender();
+  await save('notices'); await closeSheet(); toast('নোটিশ সংরক্ষিত ✓'); rerender(); if (o.pub && typeof pushOffer === 'function') pushOffer(o.title, o.body, '');
 };
 ACT['notice-del'] = async el => {
   if (!await confirmBox({ title: 'নোটিশ মুছবেন?', msg: 'নোটিশটি স্থায়ীভাবে মুছে যাবে।', ok: 'মুছুন', danger: true })) return;
@@ -3180,21 +3195,22 @@ ACT['imp-apply'] = async () => {
    রেকর্ড: { id, date, cls ('' = সব শ্রেণি), text, pub, at }
    ===================================================================== */
 const DY = { date: '', cls: '' };
+const IMPB = '<span style="background:#ffd7a8;color:#7a3b00;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:700">⭐ গুরুত্বপূর্ণ</span>';
 const canDiary = () => !CLOUD.on || CLOUD.admin || CLOUD.teacher;
 const myMail = () => CLOUD.on && CLOUD.user ? CLOUD.user.email : 'local';
 const myName = () => (CLOUD.on && CLOUD.user ? CLOUD.myName || (CLOUD.members.find(m => m.id === CLOUD.user.email) || {}).name || CLOUD.user.name || CLOUD.user.email : 'অ্যাডমিন');
 const canEditDy = x => !CLOUD.on || CLOUD.admin || (CLOUD.teacher && x.by === myMail());
 const dyDate = () => DY.date || (DY.date = todayISO());
 ROUTES.diary = { tab: 'home', render() {
-  const hdr = pageHdr('দৈনিক পড়া', { back: 'home', actions: canDiary() ? `<button class="icbtn green" data-act="diary-new" aria-label="নতুন">${ic('plus', 26)}</button>` : '' });
+  const hdr = pageHdr('দৈনিক পড়া', { back: 'home', actions: (!CLOUD.on || CLOUD.admin ? `<button class="icbtn" data-act="dycheck-go" aria-label="যাচাই">${ic('calcheck', 24)}</button>` : '') + (canDiary() ? `<button class="icbtn green" data-act="diary-new" aria-label="নতুন">${ic('plus', 26)}</button>` : '') });
   const body = `<div class="card"><label class="fld" style="margin:0"><span>তারিখ</span><input type="date" id="dy_date" value="${dyDate()}" data-ch="diary-day"></label></div>
     ${chips([['', 'সব']].concat(classes().map(c => [c, c])), DY.cls, 'diary-cls')}<div id="dyList"></div><div id="dyPast"></div>`;
   return { hdr, body, after: () => { dyList(); dyPast(); } };
 } };
 function dyList() {
-  const d = dyDate(), list = DB.diary.filter(x => x.date === d && (!DY.cls || x.cls === DY.cls || !x.cls)).sort((a, b) => (a.cls || '').localeCompare(b.cls || '', 'bn'));
+  const d = dyDate(), list = DB.diary.filter(x => x.date === d && (!DY.cls || x.cls === DY.cls || !x.cls)).sort((a, b) => (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.cls || '').localeCompare(b.cls || '', 'bn'));
   $('#dyList').innerHTML = list.length ? list.map(x => `<div class="card dy" data-act="diary-open" data-v="${x.id}">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="flex:1">${esc(x.cls || 'সব শ্রেণি')}${x.byName ? `<small style="font-weight:400;opacity:.7"> • ${esc(x.byName)}</small>` : ''}</b>${x.pub ? '<span class="gr" style="background:#22c58b">অভিভাবকদের জন্য</span>' : '<span class="gr" style="background:#889">শুধু শিক্ষক</span>'}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="flex:1">${esc(x.cls || 'সব শ্রেণি')}${x.byName ? `<small style="font-weight:400;opacity:.7"> • ${esc(x.byName)}</small>` : ''}</b>${x.imp ? IMPB : ''}${x.pub ? '<span class="gr" style="background:#22c58b">অভিভাবকদের জন্য</span>' : '<span class="gr" style="background:#889">শুধু শিক্ষক</span>'}</div>
     <div style="white-space:pre-wrap">${esc(x.text)}</div>
     </div>`).join('')
     : emptyBox('book', 'এই দিনের কোনো পড়া নেই', canDiary() ? `<button class="btn indigo" data-act="diary-new">${ic('plus', 20)}পড়া দিন</button>` : '');
@@ -3207,12 +3223,13 @@ ACT['diary-goto'] = el => { DY.date = el.dataset.v; rerender(); };
 CHG['diary-day'] = el => { DY.date = el.value || todayISO(); dyList(); dyPast(); };
 ACT['diary-cls'] = el => { DY.cls = el.dataset.v; rerender(); };
 function dyForm(id) {
-  const x = id ? DB.diary.find(d => d.id === id) : null, d = x || { date: dyDate(), cls: DY.cls, text: '', pub: false };
+  const x = id ? DB.diary.find(d => d.id === id) : null, d = x || { date: dyDate(), cls: DY.cls, text: '', pub: false, imp: false };
   FORM = { id: id || '' };
   openSheet(x ? 'পড়া সম্পাদনা' : 'আজকের পড়া', `
     ${fld('শ্রেণি', sel('dy_cls', [['', 'সব শ্রেণি']].concat(classes().map(c => [c, c])), d.cls))}
     ${fld('তারিখ', inp('dy_date2', d.date, 'type="date"'))}
     ${fld('পড়া / হোমওয়ার্ক *', `<textarea id="dy_text" rows="6" placeholder="যেমন:&#10;আরবি — পৃষ্ঠা ১২-১৪ মুখস্থ&#10;গণিত — অনুশীলনী ৩.২">${esc(d.text)}</textarea>`)}
+    <button type="button" id="dy_imp" class="chip ${d.imp ? 'on' : ''}" data-on="${d.imp ? 1 : 0}" data-act="dy-imp" style="margin:6px 8px 0 0">${d.imp ? '⭐ গুরুত্বপূর্ণ' : '☆ গুরুত্বপূর্ণ চিহ্ন দিন'}</button>
     <button type="button" id="dy_pub" class="chip ${d.pub ? 'on' : ''}" data-on="${d.pub ? 1 : 0}" data-act="dy-pub" style="margin:6px 0 14px">${d.pub ? '✓ অভিভাবকদের জন্য প্রকাশিত' : 'অভিভাবকদের জন্য প্রকাশ করুন'}</button>
     <div class="btnrow end">${x ? `<button class="btn red" data-act="diary-del" data-v="${x.id}" aria-label="মুছুন">${ic('trash', 20)}</button>` : ''}<button class="btn ghost" data-act="sheet-x">বাতিল</button><button class="btn pink" data-act="diary-save">${ic('check', 20)}সংরক্ষণ</button></div>`);
 }
@@ -3220,15 +3237,67 @@ ACT['diary-new'] = () => dyForm('');
 ACT['diary-open'] = el => { const x = DB.diary.find(d => d.id === el.dataset.v); if (x && canEditDy(x)) dyForm(x.id); };
 ACT['diary-save'] = async () => {
   const text = V('dy_text').trim(); if (!text) { toast('পড়া লিখুন', 'err'); return; }
-  const o = { cls: V('dy_cls'), date: V('dy_date2') || todayISO(), text, pub: $('#dy_pub').dataset.on === '1', at: Date.now() };
+  const o = { cls: V('dy_cls'), date: V('dy_date2') || todayISO(), text, pub: $('#dy_pub').dataset.on === '1', imp: $('#dy_imp').dataset.on === '1', at: Date.now() };
   if (FORM.id) { const x = DB.diary.find(d => d.id === FORM.id); if (!x || !canEditDy(x)) { toast('শুধু নিজের লেখা বদলানো যায়', 'err'); return; } Object.assign(x, o); } else DB.diary.push(Object.assign({ id: uid(), by: myMail(), byName: myName() }, o));
-  DY.date = o.date; await save('diary'); await closeSheet(); toast('সংরক্ষিত ✓'); rerender();
+  DY.date = o.date; await save('diary'); await closeSheet(); toast('সংরক্ষিত ✓'); rerender(); if (o.pub && typeof pushOffer === 'function') pushOffer((o.imp ? '⭐ গুরুত্বপূর্ণ পড়া' : 'আজকের পড়া') + (o.cls ? ' — ' + o.cls : ''), o.text, o.cls);
 };
 ACT['diary-del'] = async el => {
   if (!await confirmBox({ title: 'মুছবেন?', msg: 'এই দিনের পড়াটি মুছে যাবে।', ok: 'মুছুন', danger: true })) return;
   DB.diary = DB.diary.filter(d => d.id !== el.dataset.v); await save('diary'); await closeSheet(); rerender();
 };
+ACT['dy-imp'] = el => { const on = el.dataset.on !== '1'; el.dataset.on = on ? 1 : 0; el.classList.toggle('on', on); el.textContent = on ? '⭐ গুরুত্বপূর্ণ' : '☆ গুরুত্বপূর্ণ চিহ্ন দিন'; };
 ACT['dy-pub'] = el => { const on = el.dataset.on !== '1'; el.dataset.on = on ? 1 : 0; el.classList.toggle('on', on); el.textContent = on ? '✓ অভিভাবকদের জন্য প্রকাশিত' : 'অভিভাবকদের জন্য প্রকাশ করুন'; };
+
+/* =====================================================================
+   ডাইরি যাচাই (অ্যাডমিন): কোন শ্রেণিতে কত দিন ডাইরি লেখা হয়নি + অভিভাবক কত জন দেখেননি
+   ===================================================================== */
+const DC = { n: 14, acks: [], loaded: false, cls: '' };
+const dcDays = n => { const out = [], t = new Date(todayISO() + 'T00:00:00'); for (let i = 0; i < n; i++) { const d = new Date(t.getTime() - i * 864e5); if (d.getDay() === 5) continue; out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); } return out; };
+async function dcLoad() {
+  const from = dcDays(DC.n).slice(-1)[0] || todayISO();
+  try { if (typeof ackCloud === 'function' && ackCloud() && CL.db) { const r = await tmo(CL.db.collection('m/main/dack').where('day', '>=', from).get(), 12000); DC.acks = r.docs.map(d => d.data()); } else DC.acks = (typeof ACKL !== 'undefined' ? ACKL : []).slice(); DC.err = ''; }
+  catch (e) { DC.acks = []; DC.err = 'অভিভাবকদের নিশ্চিতকরণ আনা যায়নি (নেট দেখুন)'; }
+  DC.loaded = true;
+}
+ROUTES.dycheck = { tab: 'home', render() {
+  if (CLOUD.on && !CLOUD.admin) return notFound('diary');
+  return { hdr: pageHdr('ডাইরি যাচাই', { back: 'diary' }), body: `${chips([['7', 'গত ৭ দিন'], ['14', 'গত ১৪ দিন'], ['30', 'গত ৩০ দিন']], String(DC.n), 'dc-n')}<div id="dcBox"><div class="card" style="text-align:center">হিসাব হচ্ছে…</div></div>`, after: async () => { DC.loaded = false; await dcLoad(); dcDraw(); } };
+} };
+ACT['dycheck-go'] = () => { location.hash = '#/dycheck'; };
+ACT['dc-n'] = async el => { DC.n = +el.dataset.v; document.querySelectorAll('.chips .chip').forEach(c => c.classList.toggle('on', c.dataset.v === el.dataset.v)); $('#dcBox').innerHTML = '<div class="card" style="text-align:center">হিসাব হচ্ছে…</div>'; await dcLoad(); dcDraw(); };
+function dcCalc() {
+  const t = todayISO(), days = dcDays(DC.n), ackSet_ = new Set(DC.acks.map(a => a.did + '_' + a.code));
+  const stuBy = c => DB.students.filter(s => s.pcode && (!c || s.cls === c));
+  const rows = classes().map(c => {
+    const miss = [], pend = [];
+    days.forEach(d => { const has = DB.diary.some(x => x.date === d && (x.cls === c || !x.cls)); if (!has) (d === t ? pend : miss).push(d); });
+    const ents = DB.diary.filter(x => x.pub && x.date >= days[days.length - 1] && x.date <= t && (x.cls === c || !x.cls));
+    const kids = stuBy(c); let expected = 0, done = 0; const per = {};
+    ents.forEach(x => kids.forEach(k => { expected++; const ok = ackSet_.has(x.id + '_' + k.pcode); if (ok) done++; else if (x.date < t) per[k.id] = (per[k.id] || 0) + 1; }));
+    return { c, miss, pend, ents, kids, expected, done, per, nokids: DB.students.filter(s => s.cls === c && !s.pcode).length };
+  });
+  return { rows, days, t, ackSet_ };
+}
+function dcDraw() {
+  const { rows, days } = dcCalc(), tot = DB.students.length ? rows.filter(r => DB.students.some(s => s.cls === r.c) || DB.diary.some(x => x.cls === r.c)) : rows;
+  const ackOn = typeof secOn === 'function' && secOn(apInfo(), 'ack');
+  $('#dcBox').innerHTML = (DC.err ? `<div class="card" style="color:#c0392b">${esc(DC.err)}</div>` : '') + `<p class="hint" style="margin:0 0 10px">শুক্রবার বাদ। ${D(days.length)} কর্মদিবসের হিসাব। আজকের ডাইরি এখনো না থাকলে "বাকি" ধরা হয়, অনুপস্থিত নয়।${ackOn ? '' : ' (অভিভাবক নিশ্চিতকরণ এখন বন্ধ — সেটিংস → দেখানো/লুকানো থেকে চালু করুন)'}</p>` + (tot.length ? tot.map(r => {
+    const bad = r.miss.length, nb = r.expected - r.done, pct = r.expected ? Math.round(r.done * 100 / r.expected) : 0;
+    return `<div class="card" data-act="dc-cls" data-v="${esc(r.c)}"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(r.c)}</b>${r.pend.length ? '<span class="gr" style="background:#889">আজ বাকি</span>' : ''}</div>
+      <div class="kv"><span>ডাইরি লেখা হয়নি</span><b style="color:${bad ? '#c0392b' : '#1e9e62'}">${bad ? N(bad) + ' দিন' : 'প্রতিদিন লেখা ✓'}</b></div>
+      ${bad ? `<div class="chips" style="margin:4px 0 6px;flex-wrap:wrap;overflow:visible">${r.miss.slice(0, 12).map(d => `<span class="chip" style="border-color:#e8a09a">${D(d.slice(8))}/${D(d.slice(5, 7))}</span>`).join('')}${bad > 12 ? '<span class="hint">…</span>' : ''}</div>` : ''}
+      <div class="kv"><span>অভিভাবক নিশ্চিত করেছেন</span><b>${r.expected ? N(r.done) + '/' + N(r.expected) + ' (' + N(pct) + '%)' : '—'}</b></div>
+      ${r.expected && nb ? `<div class="hint" style="margin:2px 0 0;color:#c0392b">${N(nb)} বার দেখা নিশ্চিত হয়নি — চাপুন, কারা দেখেননি</div>` : ''}
+      ${r.nokids ? `<div class="hint" style="margin:2px 0 0">${N(r.nokids)} জনের অভিভাবক কোড নেই</div>` : ''}</div>`; }).join('') : emptyBox('book', 'কোনো শ্রেণি নেই'));
+}
+ACT['dc-cls'] = el => {
+  const { rows, t } = dcCalc(), r = rows.find(x => x.c === el.dataset.v); if (!r) return;
+  const list = r.kids.map(k => ({ k, n: r.per[k.id] || 0 })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const wr = {}; r.ents.forEach(x => { const n = x.byName || 'অজানা'; wr[n] = (wr[n] || 0) + 1; });
+  openSheet(r.c + ' — বিস্তারিত', `<h3 class="sec" style="margin-top:0">ডাইরি লিখেছেন</h3>${Object.keys(wr).length ? Object.keys(wr).map(n => `<div class="kv"><span>${esc(n)}</span><b>${N(wr[n])} টি</b></div>`).join('') : '<p class="hint">কেউ লেখেননি।</p>'}
+    <h3 class="sec">যেসব অভিভাবক দেখা নিশ্চিত করেননি (আজ বাদে)</h3>${list.length ? list.map(({ k, n }) => { const pl = phoneLinks(k.mobile || k.fmobile || ''); return `<div class="kv"><span>${esc(k.name)}${k.roll ? ' • রোল ' + D(k.roll) : ''}</span><b>${N(n)} বার ${pl ? `<a href="${pl.tel}" style="margin-left:6px">${ic('phone', 16)}</a>` : ''}</b></div>`; }).join('') : '<p class="hint">সবাই নিশ্চিত করেছেন (বা কোনো প্রকাশিত ডাইরি নেই)।</p>'}
+    <div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বন্ধ</button></div>`);
+};
 
 /* =====================================================================
    শিক্ষকদের মতামত — নাম গোপন রাখার সুযোগসহ
@@ -3275,13 +3344,13 @@ const PUBR = ['portal', 'apply', 'pnotices', 'pdiary', 'pabout', 'pteachers', 'p
 const PUB_SECS = [['apply', 'ভর্তি আবেদন', 'plus', 'green'], ['notices', 'নোটিশ', 'mega', 'red'], ['diary', 'দৈনিক পড়া', 'book', 'indigo'], ['about', 'মাদ্রাসা পরিচিতি', 'dome', 'lime'],
   ['teachers', 'শিক্ষকবৃন্দ', 'users', 'blue'], ['stats', 'মাদ্রাসা এক নজরে', 'file', 'purple'], ['child', 'আমার সন্তান', 'user', 'orange']];
 const CHILD_SECS = [['c_info', 'ছাত্রের তথ্য'], ['c_att', 'হাজিরা'], ['c_fee', 'মাসিক ফি'], ['c_res', 'রেজাল্ট']];
-const PUB_OFF = ['teachers', 'stats', 'child', 'c_att', 'c_fee', 'c_res'];   /* শুরুতে বন্ধ; বাকিগুলো চালু */
+const PUB_OFF = ['teachers', 'stats', 'child', 'c_att', 'c_fee', 'c_res', 'ack'];   /* শুরুতে বন্ধ; বাকিগুলো চালু */
 const HOME_TILES = [['students', 'ছাত্র'], ['teachers', 'শিক্ষক'], ['attendance', 'হাজিরা'], ['tile-fee', 'মাসিক ফি'], ['results', 'রেজাল্ট'], ['tile-fin', 'আয়-ব্যয়'], ['notices', 'নোটিশ'], ['diary', 'দৈনিক পড়া'], ['about', 'মাদ্রাসা পরিচিতি'], ['idcards', 'আইডি কার্ড'], ['reports', 'রিপোর্ট']];
 let PUB = null, PUBD = { notices: null, diary: null };
 const apPublic = () => document.body.classList.contains('pub');
 const secOn = (info, k) => { const v = (info.sec || {})[k]; return v === undefined ? !PUB_OFF.includes(k) : v !== false; };
 const apInfo = () => PUB || infoNow();
-const infoNow = () => ({ name: SET().name, sub: SET().sub, classes: classes(), admNote: SET().admNote || '', admOpen: SET().admOpen !== false, about: SET().about || '', phone: SET().phone || '', address: SET().address || '', sec: SET().pubSec || {} });
+const infoNow = () => ({ name: SET().name, sub: SET().sub, classes: classes(), admNote: SET().admNote || '', admOpen: SET().admOpen !== false, about: SET().about || '', phone: SET().phone || '', address: SET().address || '', sec: SET().pubSec || {}, osid: SET().osid || '' });
 const infoPub = () => { const I = infoNow(); if (secOn(I, 'teachers')) I.teachers = DB.teachers.map(t => ({ name: t.name, role: t.role || '', subject: t.subject || '' })); if (secOn(I, 'stats')) { const c = {}; DB.students.forEach(x => { c[x.cls] = (c[x.cls] || 0) + 1; }); I.stats = { total: DB.students.length, teachers: DB.teachers.length, cls: c }; } return I; };
 const apLink = () => location.origin + location.pathname.replace(/index\.html$/, '') + '#/portal';
 const cloudPub = () => apPublic() && typeof CL_READY !== 'undefined' && CL_READY && CL.db;
@@ -3302,6 +3371,7 @@ ROUTES.portal = { tab: 'home', cls: 'applyv', render() {
   const I = apInfo(), on = PUB_SECS.filter(([k]) => secOn(I, k) && !(k === 'apply' && I.admOpen === false));
   const body = `${pubHead(I)}<div class="ghome">${on.map(([k, t, i, c]) => `<a class="gi" href="#/${k === 'apply' ? 'apply' : 'p' + k}" style="${cv(c)}"><span class="ig">${ic(i, 28)}</span><span class="gl">${t}</span></a>`).join('')}</div>
     ${on.length ? '' : '<div class="card" style="text-align:center">এখন দেখানোর মতো কিছু চালু নেই।</div>'}
+    ${typeof pushCard === 'function' ? pushCard() : ''}
     ${(I.phone || I.address) ? `<div class="card ap-contact">${I.phone ? `<div>${ic('phone', 18)} <a href="tel:${esc(I.phone)}">${D(esc(I.phone))}</a></div>` : ''}${I.address ? `<div>${ic('pin', 18)} ${esc(I.address)}</div>` : ''}</div>` : ''}`;
   return { hdr: '', body };
 } };
@@ -3319,18 +3389,62 @@ ROUTES.pnotices = { tab: 'home', cls: 'applyv', render() {
 } };
 ACT['pn-open'] = el => { const n = (PUBD.notices || []).find(x => x.id === el.dataset.v); if (!n) return;
   openSheet('নোটিশ', `<div class="viewer"><h3 style="font-family:var(--f-head);font-size:22px;margin-bottom:4px">${esc(n.title)}</h3><p class="sb" style="color:var(--muted);margin-bottom:14px">${fmtDate(n.date)}</p>${n.img ? `<img src="${n.img}" alt="">` : ''}<p style="white-space:pre-wrap;line-height:1.7;font-size:16px">${esc(n.body || '')}</p></div>`); };
+/* ---- পড়া দেখেছি: নিশ্চিতকরণ (কোড দিয়ে, সেদিনই) ---- */
+const ACKL = [];
+const ackCloud = () => typeof CL !== 'undefined' && CL.db && (apPublic() || (typeof CLOUD !== 'undefined' && CLOUD.on));
+const ackId = (did, code) => did + '_' + code;
+async function ackGet(did, code) {
+  if (ackCloud()) { try { const r = await tmo(CL.db.doc('m/main/dack/' + ackId(did, code)).get()); if (!r.exists) return 0; const a = r.data().at; return (a && a.toMillis ? a.toMillis() : Number(a)) || 1; } catch (e) { return 0; } }
+  const x = ACKL.find(k => k.did === did && k.code === code); return x ? x.at : 0;
+}
+async function ackSet(did, code, day) {
+  if (ackCloud()) { await tmo(CL.db.doc('m/main/dack/' + ackId(did, code)).set({ did, code, day, at: firebase.firestore.FieldValue.serverTimestamp() })); return Date.now(); }
+  ACKL.push({ did, code, day, at: Date.now() }); return Date.now();
+}
+async function pdKidFetch(code) {
+  code = String(code || '').trim().toUpperCase(); if (code.length < 8) return null;
+  try { if (cloudPub()) { const r = await tmo(CL.db.doc('m/main/pstu/' + code).get()); return r.exists ? { code, name: r.data().name, cls: r.data().cls } : null; }
+    const s = DB.students.find(x => x.pcode === code); return s ? { code, name: s.name, cls: s.cls } : null; } catch (e) { return null; }
+}
+const PD = window.PD = window.PD || { d: '', kid: null, acks: {} };
 ROUTES.pdiary = { tab: 'home', cls: 'applyv', render() {
   const I = apInfo(); if (!secOn(I, 'diary')) return { hdr: '', body: pubHead(I, 1) + closedBox() };
-  return { hdr: '', body: pubHead(I, 1) + '<div id="pCls"></div><div id="pList"><div class="card" style="text-align:center">লোড হচ্ছে…</div></div>', after: async () => {
-    await pubLoad('diary'); const all = (PUBD.diary || []), days = [...new Set(all.map(x => x.date))].sort().reverse();
-    window.PD = window.PD || { d: '' }; if (!PD.d || !days.includes(PD.d)) PD.d = days[0] || '';
-    const draw = () => { const l = all.filter(x => x.date === PD.d).sort((a, b) => (a.cls || '').localeCompare(b.cls || '', 'bn'));
-      $('#pCls').innerHTML = days.length ? `<div class="chips">${days.slice(0, 14).map(d => `<button class="chip ${d === PD.d ? 'on' : ''}" data-act="pd-day" data-v="${d}">${D(d.slice(8))}/${D(d.slice(5, 7))}</button>`).join('')}</div>` : '';
-      $('#pList').innerHTML = l.length ? l.map(x => `<div class="card"><b>${esc(x.cls || 'সব শ্রেণি')}</b><div style="white-space:pre-wrap;margin-top:6px">${esc(x.text)}</div></div>`).join('') : emptyBox('book', 'এখনো কোনো পড়া দেওয়া হয়নি'); };
-    window.pdDraw = draw; draw();
+  return { hdr: '', body: pubHead(I, 1) + '<div id="pKid"></div><div id="pCls"></div><div id="pList"><div class="card" style="text-align:center">লোড হচ্ছে…</div></div>', after: async () => {
+    await pubLoad('diary'); window.pdAll = PUBD.diary || [];
+    if (secOn(I, 'ack') && !PD.kid) { let sv = ''; try { sv = localStorage.getItem('amvag_kid') || ''; } catch (e) {} if (sv) PD.kid = await pdKidFetch(sv); }
+    await pdAcks(); pdDraw();
   } };
 } };
+async function pdAcks() {
+  if (!PD.kid) return; const t = todayISO(), lim = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
+  const mine = pdAll.filter(x => (x.cls === PD.kid.cls || !x.cls) && x.date >= lim && x.date <= t);
+  await Promise.all(mine.map(async x => { PD.acks[x.id] = await ackGet(x.id, PD.kid.code); }));
+}
+function pdDraw() {
+  if (typeof pushTag === 'function') pushTag();
+  const I = apInfo(), all = (window.pdAll || []), ackOn = secOn(I, 'ack'), kid = ackOn ? PD.kid : null;
+  const vis = kid ? all.filter(x => x.cls === kid.cls || !x.cls) : all, days = [...new Set(vis.map(x => x.date))].sort().reverse();
+  if (!PD.d || !days.includes(PD.d)) PD.d = days[0] || '';
+  $('#pKid').innerHTML = !ackOn ? '' : kid ? `<div class="card" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(kid.name)}</b><div class="hint" style="margin:0">${esc(kid.cls)} • শুধু এই শ্রেণির পড়া দেখাচ্ছে</div></div><button class="btn sm ghost" data-act="pd-kidx">বদলান</button></div>`
+    : `<div class="card"><h3>${ic('lock', 20)}সন্তানের কোড (পড়া দেখেছি বাটনের জন্য)</h3><p class="hint" style="margin:0 0 8px">কোড দিলে শুধু সন্তানের শ্রেণির পড়া দেখাবে এবং প্রতিদিন "দেখেছি" নিশ্চিত করা যাবে।</p>${inp('pd_code', '', 'autocomplete="off" autocapitalize="characters" maxlength="8" style="text-transform:uppercase;letter-spacing:3px;text-align:center" placeholder="৮ অক্ষরের কোড"')}<div class="btnrow end"><button class="btn pink" data-act="pd-kid">কোড দিন</button></div></div>`;
+  const l = vis.filter(x => x.date === PD.d).sort((a, b) => (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.cls || '').localeCompare(b.cls || '', 'bn')), t = todayISO();
+  $('#pCls').innerHTML = days.length ? `<div class="chips">${days.slice(0, 14).map(d => `<button class="chip ${d === PD.d ? 'on' : ''}" data-act="pd-day" data-v="${d}">${D(d.slice(8))}/${D(d.slice(5, 7))}</button>`).join('')}</div>` : '';
+  const ackBox = x => { if (!kid) return ''; const at = PD.acks[x.id];
+    if (at) return `<div class="hint" style="margin:10px 0 0;color:#7ee2a8">✓ নিশ্চিত করা হয়েছে</div>`;
+    if (x.date === t) return `<button class="btn block green" style="margin-top:10px" data-act="pd-ack" data-v="${x.id}" data-d="${x.date}">${ic('check', 20)}পড়া দেখেছি, সন্তানকে করিয়েছি</button>`;
+    return x.date < t ? `<div class="hint" style="margin:10px 0 0;color:#ffb4a8">⚠ সেদিন নিশ্চিত করা হয়নি</div>` : ''; };
+  $('#pList').innerHTML = l.length ? l.map(x => `<div class="card" ${x.imp ? 'style="border-color:#ffb86b"' : ''}><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(x.cls || 'সব শ্রেণি')}</b>${x.imp ? IMPB : ''}</div><div style="white-space:pre-wrap;margin-top:6px">${esc(x.text)}</div>${ackBox(x)}</div>`).join('') : emptyBox('book', 'এখনো কোনো পড়া দেওয়া হয়নি');
+}
+ACT['pd-kid'] = async () => { const k = await pdKidFetch(V('pd_code')); if (!k) { toast('এই কোডে কোনো ছাত্র পাওয়া যায়নি', 'err'); return; } PD.kid = k; PD.acks = {}; try { localStorage.setItem('amvag_kid', k.code); } catch (e) {} await pdAcks(); pdDraw(); };
+ACT['pd-kidx'] = () => { PD.kid = null; PD.acks = {}; try { localStorage.removeItem('amvag_kid'); } catch (e) {} pdDraw(); };
+ACT['pd-ack'] = async el => {
+  if (!PD.kid) return; if (el.dataset.d !== todayISO()) { toast('শুধু সেদিনই নিশ্চিত করা যায়', 'err'); return; }
+  el.disabled = true;
+  try { PD.acks[el.dataset.v] = await ackSet(el.dataset.v, PD.kid.code, el.dataset.d); toast('ধন্যবাদ, নিশ্চিত হয়েছে ✓'); } catch (e) { toast('এখন নিশ্চিত করা গেল না, নেট দেখে আবার চাপুন', 'err', 3500); }
+  pdDraw();
+};
 ACT['pd-day'] = el => { PD.d = el.dataset.v; pdDraw(); };
+
 
 /* ---------- ভর্তি ফরম (অভিভাবক) ---------- */
 const AP = { done: '' };
@@ -3459,12 +3573,15 @@ ROUTES.visibility = { tab: 'more', render() {
       ${PUB_SECS.filter(x => x[0] !== 'child').map(([k, t]) => row('vis-sec', k, t, secOn(I, k), SM[k])).join('')}</div>
     <div class="card"><h3>${ic('user', 20)}অভিভাবক — নিজের সন্তানের তথ্য</h3><p class="hint" style="margin:0 0 6px">প্রতিটি ছাত্রের আলাদা গোপন কোড থাকে; কোড ছাড়া কিছু দেখা যায় না।</p>
       ${row('vis-sec', 'child', 'আমার সন্তান', kid, SM.child)}
-      ${kid ? CHILD_SECS.map(([k, t]) => row('vis-sec', k, t, secOn(I, k))).join('') + `<div class="btnrow" style="margin-top:12px"><button class="btn sm blue" data-act="kid-sync">${ic('share', 16)}সব ছাত্রের তথ্য হালনাগাদ</button><button class="btn sm gold" data-act="kid-pdf">${ic('print', 16)}কোডের তালিকা (PDF)</button></div><p class="hint">তথ্য নিজে থেকেও হালনাগাদ হয়; তাড়াতাড়ি দরকার হলে বাটন চাপুন।</p>` : ''}</div>
+      ${kid ? CHILD_SECS.map(([k, t]) => row('vis-sec', k, t, secOn(I, k))).join('') : ''}</div>
+    <div class="card"><h3>${ic('book', 20)}দৈনিক পড়ায় অভিভাবকের নিশ্চিতকরণ</h3><p class="hint" style="margin:0 0 6px">অভিভাবক সন্তানের কোড দিয়ে "পড়া দেখেছি" বাটন চাপবেন, সেদিনই। কে দেখেছেন আর কে অবহেলা করেছেন তা দৈনিক পড়া → যাচাই পাতায় দেখা যায়।</p>
+      ${row('vis-sec', 'ack', 'পড়া দেখেছি বাটন', secOn(I, 'ack'))}
+      ${kid || secOn(I, 'ack') ? `<div class="btnrow" style="margin-top:12px"><button class="btn sm blue" data-act="kid-sync">${ic('share', 16)}সব ছাত্রের তথ্য হালনাগাদ</button><button class="btn sm gold" data-act="kid-pdf">${ic('print', 16)}কোডের তালিকা (PDF)</button></div><p class="hint">কোড দিয়ে ঢোকার জন্য প্রত্যেক অভিভাবককে কোড দিতে হবে। তথ্য নিজে থেকেও হালনাগাদ হয়।</p>` : ''}</div>
     <div class="card"><h3>${ic('sliders', 20)}অ্যাপের হোম বাটন</h3><p class="hint" style="margin:0 0 6px">যে অংশ ব্যবহার করেন না, লুকিয়ে রাখুন — সবার ফোনেই হোম থেকে সরে যাবে।</p>
       ${HOME_TILES.map(([k, t]) => row('vis-tile', k, t, !hide[k])).join('')}</div>`;
   return { hdr, body };
 } };
-ACT['vis-sec'] = async el => { const k = el.dataset.v, s = SET().pubSec = Object.assign({}, SET().pubSec); s[k] = !secOn(infoNow(), k); await save('settings'); apPublish(true); if (k.startsWith('c_') || k === 'child') { await kidPublish(true); } if (k === 'child') rerender(); else el.classList.toggle('on', s[k]); };
+ACT['vis-sec'] = async el => { const k = el.dataset.v, s = SET().pubSec = Object.assign({}, SET().pubSec); s[k] = !secOn(infoNow(), k); await save('settings'); apPublish(true); if (k.startsWith('c_') || k === 'child' || k === 'ack') { await kidPublish(true); } if (k === 'child' || k === 'ack') rerender(); else el.classList.toggle('on', s[k]); };
 ACT['vis-tile'] = async el => { const h = SET().hide = Object.assign({}, SET().hide); h[el.dataset.v] = !h[el.dataset.v]; el.classList.toggle('on', !h[el.dataset.v]); await save('settings'); };
 
 /* ---------- ছাপার ভর্তি ফরম (A4) ---------- */
@@ -3500,7 +3617,7 @@ const KCH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const kidCode = () => { const a = new Uint8Array(8); (crypto || window.crypto).getRandomValues(a); return [...a].map(x => KCH[x % KCH.length]).join(''); };
 function kidEnsure() { let ch = false; DB.students.forEach(s => { if (!s.pcode) { s.pcode = kidCode(); ch = true; } }); return ch; }
 function kidSnap(s, I) {
-  const o = { code: s.pcode, name: s.name, cls: s.cls, at: Date.now(), sec: { info: secOn(I, 'c_info'), att: secOn(I, 'c_att'), fee: secOn(I, 'c_fee'), res: secOn(I, 'c_res') } };
+  const o = { code: s.pcode, name: s.name, cls: s.cls, at: Date.now(), sec: (ch => ({ info: ch && secOn(I, 'c_info'), att: ch && secOn(I, 'c_att'), fee: ch && secOn(I, 'c_fee'), res: ch && secOn(I, 'c_res') }))(secOn(I, 'child')) };
   if (o.sec.info) Object.assign(o, { roll: s.roll || '', father: s.father || '', mother: s.mother || '', joinDate: s.joinDate || '', res: resOf(s) });
   if (o.sec.att) { const y = NOW.getFullYear(); o.att = []; for (let k = 0; k < 6; k++) { const d = new Date(y, NOW.getMonth() - k, 1), pre = d.getFullYear() + '-' + pad(d.getMonth() + 1), a = attStats(TS, s.id, pre); if (a.n) o.att.push({ m: pre, p: a.p, a: a.a, l: a.l }); } }
   if (o.sec.fee) { o.monthly = Number(s.fee) || 0; o.fees = DB.fees.filter(f => f.sid === s.id && f.paid).map(f => ({ y: Number(f.year), m: f.month })); }
@@ -3511,7 +3628,7 @@ async function kidPublish(silent) {
   if (!(CLOUD.on && CLOUD.admin && CL.db)) return;
   try {
     if (kidEnsure()) await save('students');
-    const I = infoNow(), col = CL.db.collection('m/main/pstu'), on = secOn(I, 'child');
+    const I = infoNow(), col = CL.db.collection('m/main/pstu'), on = secOn(I, 'child') || secOn(I, 'ack');
     const old = await col.get(), keep = new Set(on ? DB.students.map(s => s.pcode) : []);
     const ops = []; DB.students.forEach(s => { if (on) ops.push(['s', s.pcode, kidSnap(s, I)]); });
     old.docs.forEach(d => { if (!keep.has(d.id)) ops.push(['d', d.id]); });
@@ -3526,14 +3643,14 @@ ACT['kid-pdf'] = () => { if (kidEnsure()) save('students'); const l = DB.student
     rows: l.map((s, i) => ['<div style="text-align:center">' + D(i + 1) + '</div>', esc(s.name), esc(s.cls), '<div style="text-align:center">' + D(esc(s.roll || '')) + '</div>', `<b style="letter-spacing:2px">${s.pcode}</b>`]) });
   return makePDF(pages, { name: 'অভিভাবক-কোড.pdf', title: 'কোডের তালিকা' }); };
 function kidAuto() {
-  if (!(CLOUD.on && CLOUD.admin && CL.db && secOn(infoNow(), 'child'))) return;
+  if (!(CLOUD.on && CLOUD.admin && CL.db && (secOn(infoNow(), 'child') || secOn(infoNow(), 'ack')))) return;
   let t = 0; try { t = Number(localStorage.getItem('amvag_kidsync') || 0); } catch (e) {}
   if (Date.now() - t > 3 * 3600 * 1000) kidPublish(true);
 }
 setTimeout(kidAuto, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kidAuto, 3000); });
 const kidShareText = s => `${SET().name}\n${s.name} — অভিভাবক কোড: ${s.pcode}\nসন্তানের তথ্য দেখতে: ${apLink()} → "আমার সন্তান" খুলে কোডটি দিন।`;
 function kidCard(s) {
-  if (!isAdmin() || !secOn(infoNow(), 'child')) return '';
+  if (!isAdmin() || !(secOn(infoNow(), 'child') || secOn(infoNow(), 'ack'))) return '';
   if (!s.pcode) { s.pcode = kidCode(); save('students'); }
   return `<div class="card"><h3>${ic('lock', 20)}অভিভাবক কোড</h3><div class="ap-link" style="letter-spacing:3px;text-align:center;font-weight:700">${s.pcode}</div>
     <div class="btnrow"><button class="btn sm blue" data-act="kid-copy" data-v="${s.id}">${ic('file', 16)}কপি</button><button class="btn sm gold" data-act="kid-wa" data-v="${s.id}">${ic('share', 16)}হোয়াটসঅ্যাপ</button></div></div>`;
@@ -3695,6 +3812,7 @@ ROUTES.settings = { tab: 'more', render() {
     <div class="srow">${ico('teal', ic('dome', 22))}<div class="mid"><b>হিজরি তারিখ সমন্বয়</b><small>আজ: ${esc(hijri())}</small></div>
       <div class="stepper"><button class="icbtn sm" data-act="set-hj" data-v="-1">−</button><b>${D(s.hijriAdj || 0)}</b><button class="icbtn sm" data-act="set-hj" data-v="1">+</button></div></div>
   </div>
+  ${typeof pushSettings === 'function' ? pushSettings(ico, go_) : ''}
   <div class="sgrp">নিরাপত্তা</div>
   <div class="card srows">
     <div class="srow">${ico('purple', ic('lock', 22))}<div class="mid"><b>পিন লক</b><small>${s.pin ? 'চালু — অ্যাপ খুলতে পিন লাগবে' : 'বন্ধ আছে'}</small></div>
@@ -3870,6 +3988,102 @@ document.addEventListener('contextmenu', e => { if (e.target.closest && e.target
   new MutationObserver(upd).observe(document.body, { childList: true, subtree: true });
   ['input', 'change'].forEach(n => document.addEventListener(n, upd, true)); upd();
 })();
+
+
+/* =====================================================================
+   ফোনের নোটিফিকেশন বার (OneSignal)
+   • অ্যাডমিন সেটিংসে App ID দেন (সবার জন্য, ডেটাবেসে থাকে); REST Key শুধু অ্যাডমিনের নিজের ফোনে থাকে
+   • অভিভাবক/শিক্ষক "নোটিফিকেশন চালু করুন" চাপলে ফোনে অনুমতি চায়
+   • নোটিশ/পড়া প্রকাশ করলে "নোটিফিকেশন পাঠাবেন?" জিজ্ঞেস করে
+   ===================================================================== */
+const PUSH = { loading: false, ready: false, OS: null };
+const pushId = () => { try { return (apInfo().osid || '').trim(); } catch (e) { return ''; } };
+const pushKey = () => { try { return localStorage.getItem('amvag_osk') || ''; } catch (e) { return ''; } };
+function pushInit() {
+  const id = pushId(); if (!id || PUSH.loading) return; PUSH.loading = true;
+  try {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async OS => { try { await OS.init({ appId: id, serviceWorkerPath: 'sw.js', serviceWorkerParam: { scope: './' }, allowLocalhostAsSecureOrigin: true }); PUSH.OS = OS; PUSH.ready = true; pushTag(); pushBoxDraw(); } catch (e) { console.log('push', e); } });
+    const sc = document.createElement('script'); sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; sc.defer = true; document.head.appendChild(sc);
+  } catch (e) { PUSH.loading = false; }
+}
+function pushTag() {
+  if (!PUSH.ready || !PUSH.OS) return;
+  try { const role = apPublic() ? 'parent' : (typeof CLOUD !== 'undefined' && CLOUD.on ? (CLOUD.admin ? 'admin' : 'teacher') : 'admin'); const cls = (window.PD && PD.kid && PD.kid.cls) || ''; PUSH.OS.User.addTags({ role, cls }); } catch (e) {}
+}
+const pushOn = () => { try { return !!(PUSH.ready && PUSH.OS.User.PushSubscription.optedIn); } catch (e) { return false; } };
+const pushSupported = () => 'Notification' in window && 'serviceWorker' in navigator;
+function pushBoxHtml() {
+  if (!pushId()) return '';
+  if (!pushSupported()) return `<div class="hint" style="margin:0">এই ব্রাউজারে নোটিফিকেশন চলে না। Chrome-এ অ্যাপ খুলুন।</div>`;
+  if (!PUSH.ready) return `<div class="hint" style="margin:0">লোড হচ্ছে…</div>`;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return `<div class="hint" style="margin:0;color:#ffb4a8">নোটিফিকেশন বন্ধ করা আছে। ফোনের সেটিংস → অ্যাপ/সাইট → নোটিফিকেশন চালু করুন।</div>`;
+  return pushOn() ? `<div style="display:flex;align-items:center;gap:10px"><span style="flex:1;color:#7ee2a8">✓ নোটিফিকেশন চালু আছে</span><button class="btn sm ghost" data-act="push-off">বন্ধ করুন</button></div>` : `<button class="btn block green" data-act="push-on">${ic('bell', 20)}নোটিফিকেশন চালু করুন</button>`;
+}
+function pushBoxDraw() { ['pushBox', 'pushBox2'].forEach(k => { const el = document.getElementById(k); if (el) el.innerHTML = pushBoxHtml(); }); }
+function pushCard() {
+  if (!pushId()) return ''; pushInit();
+  return `<div class="card"><h3>${ic('bell', 20)}নোটিফিকেশন</h3><p class="hint" style="margin:0 0 8px">নোটিশ ও দৈনিক পড়া এলে ফোনের নোটিফিকেশন বারে জানানো হবে।</p><div id="pushBox">${pushBoxHtml()}</div></div>`;
+}
+function pushSettings(ico, go_) {
+  const id = SET().osid || '';
+  const admin = !CLOUD.on || CLOUD.admin;
+  return `<div class="sgrp">নোটিফিকেশন</div><div class="card srows">
+    ${admin ? go_('orange', ic('bell', 22), 'নোটিফিকেশন সেটআপ', id ? 'চালু — App ID দেওয়া আছে' : 'বন্ধ — একবার সেটআপ করতে হবে', 'push-setup') : ''}
+    ${id && admin ? go_('green', ic('mega', 22), 'এখনই নোটিফিকেশন পাঠান', 'সবার ফোনে বার্তা', 'push-new') : ''}
+    ${id ? (pushInit(), `<div class="srow"><div class="mid" id="pushBox2" style="flex:1">${pushBoxHtml()}</div></div>`) : ''}
+  </div>`;
+}
+ACT['push-on'] = async () => {
+  if (!PUSH.ready) { toast('একটু পরে চেষ্টা করুন', 'info'); return; }
+  try { await PUSH.OS.Notifications.requestPermission(); await PUSH.OS.User.PushSubscription.optIn(); pushTag(); toast('নোটিফিকেশন চালু ✓'); } catch (e) { toast('চালু করা গেল না', 'err'); }
+  pushBoxDraw();
+};
+ACT['push-off'] = async () => { try { await PUSH.OS.User.PushSubscription.optOut(); } catch (e) {} pushBoxDraw(); };
+ACT['push-setup'] = () => openSheet('নোটিফিকেশন সেটআপ', `
+  <p class="hint" style="margin:0 0 10px;line-height:1.7">১. onesignal.com এ ফ্রি অ্যাকাউন্ট → New App → <b>Web</b> → সাইটের ঠিকানা দিন (এই অ্যাপের লিংক)।<br>২. Settings → Keys &amp; IDs থেকে <b>App ID</b> ও <b>REST API Key</b> কপি করুন।</p>
+  ${fld('OneSignal App ID', inp('os_id', SET().osid || '', 'autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"'))}
+  ${fld('REST API Key (শুধু এই ফোনে থাকবে, কাউকে দেখানো হবে না)', inp('os_key', pushKey(), 'autocomplete="off" type="password"'))}
+  <div class="btnrow end"><button class="btn ghost" data-act="sheet-x">বাতিল</button><button class="btn pink" data-act="push-setup-save">${ic('check', 20)}সংরক্ষণ</button></div>`);
+ACT['push-setup-save'] = async () => {
+  const id = V('os_id').trim(), k = V('os_key').trim();
+  if (id && !/^[0-9a-f-]{30,40}$/i.test(id)) { toast('App ID ঠিক নয়', 'err'); return; }
+  SET().osid = id; try { if (k) localStorage.setItem('amvag_osk', k); else localStorage.removeItem('amvag_osk'); } catch (e) {}
+  await save('settings'); try { if (typeof apPublish === 'function') await apPublish(true); } catch (e) {}
+  await closeSheet(); toast('সংরক্ষিত ✓'); pushInit(); rerender();
+};
+function pushSheet(title, body, cls) {
+  openSheet('নোটিফিকেশন পাঠান', `
+    ${fld('শিরোনাম', inp('pn_t', title || '', 'maxlength="60"'))}
+    ${fld('বার্তা', `<textarea id="pn_b" rows="3" maxlength="180">${esc(body || '')}</textarea>`)}
+    ${fld('কাদের কাছে', sel('pn_to', [['', 'সবাই']].concat(classes().map(c => [c, c + ' — অভিভাবক'])), cls || ''))}
+    <div id="pn_msg"></div>
+    <div class="btnrow end"><button class="btn ghost" data-act="sheet-x">থাক</button><button class="btn pink" data-act="push-send">${ic('mega', 20)}পাঠান</button></div>`);
+}
+ACT['push-new'] = () => pushSheet('', '', '');
+ACT['push-send'] = async el => {
+  const id = SET().osid, key = pushKey(), t = V('pn_t').trim(), b = V('pn_b').trim(), to = V('pn_to');
+  if (!t || !b) { toast('শিরোনাম ও বার্তা লিখুন', 'err'); return; }
+  if (!key) { toast('আগে সেটআপে REST API Key দিন', 'err'); return; }
+  el.disabled = true;
+  const payload = { app_id: id, headings: { en: t }, contents: { en: b }, url: location.origin + location.pathname };
+  if (to) payload.filters = [{ field: 'tag', key: 'cls', relation: '=', value: to }]; else payload.included_segments = ['Subscribed Users'];
+  try {
+    const r = await tmo(fetch('https://api.onesignal.com/notifications?c=push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Key ' + key }, body: JSON.stringify(payload) }), 15000);
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && !j.errors) { await closeSheet(); toast('নোটিফিকেশন পাঠানো হয়েছে ✓'); return; }
+    throw new Error((j.errors && (j.errors[0].message || j.errors[0])) || ('HTTP ' + r.status));
+  } catch (e) {
+    el.disabled = false; const m = String(e && e.message || e);
+    $('#pn_msg').innerHTML = `<div class="card" style="border-color:#e8a09a;margin:8px 0"><b style="color:#c0392b">অ্যাপ থেকে পাঠানো গেল না</b><p class="hint" style="margin:6px 0 0;line-height:1.7">${esc(/no recipients|All included players/i.test(m) ? 'এখনো কেউ নোটিফিকেশন চালু করেননি।' : /Failed to fetch|NetworkError|Load failed/i.test(m) ? 'ব্রাউজার সরাসরি পাঠাতে দিচ্ছে না।' : m)}<br>বিকল্প: onesignal.com → Messages → New Push → একই লেখা পেস্ট করে Send করুন।</p></div>`;
+  }
+};
+/* নোটিশ / পড়া প্রকাশের পর এক চাপে পাঠানোর প্রস্তাব */
+async function pushOffer(title, body, cls) {
+  if (!SET().osid || (CLOUD.on && !CLOUD.admin)) return;
+  if (await confirmBox({ title: 'নোটিফিকেশন পাঠাবেন?', msg: 'অভিভাবকদের ফোনের নোটিফিকেশন বারে জানানো হবে।', ok: 'হ্যাঁ, পাঠান', cancel: 'এখন নয়' })) pushSheet(title, (body || '').slice(0, 150), cls || '');
+}
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { if (pushId() && !apPublic()) { pushInit(); } } catch (e) {} }, 2500));
 
 
 </script>

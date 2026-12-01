@@ -1,4 +1,5 @@
-const CACHE = 'amvag-madrasa-s1';
+try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
+const CACHE = 'amvag-madrasa-s2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './icon.png'])).then(() => self.skipWaiting()));
 });
