@@ -2381,7 +2381,7 @@ ROUTES.attendance = { tab: 'home', render() {
     <div id="attList"></div></div>`;
   return { hdr, body, after: renderAttList };
 } };
-function renderAttList() {
+function attSumDraw() {
   const ppl = attPeople(); let p = 0, a = 0, l = 0;
   ppl.forEach(x => { const v = attGet(S.attType, S.attDate, x.id); if (v === P) p++; else if (v === A) a++; else if (v === L) l++; });
   let sum = ppl.length ? `<div class="sumbar"><div><b class="inc">${N(p)}</b><span>উপস্থিত</span></div><div><b class="exp">${N(a)}</b><span>অনুপস্থিত</span></div><div><b style="color:var(--amber)">${N(l)}</b><span>ছুটি</span></div><div><b>${N(ppl.length - p - a - l)}</b><span>বাকি</span></div></div>` : '';
@@ -2391,6 +2391,9 @@ function renderAttList() {
     if (r.n && n.n) sum += `<div class="resbox"><div class="rb r"><b>${RES}</b><span>উপস্থিত ${N(r.pr)} / ${N(r.n)}${r.ab ? ' • অনুপস্থিত ' + N(r.ab) : ''}</span>${progress(pct(r.pr, r.n))}</div><div class="rb n"><b>${NONRES}</b><span>উপস্থিত ${N(n.pr)} / ${N(n.n)}${n.ab ? ' • অনুপস্থিত ' + N(n.ab) : ''}</span>${progress(pct(n.pr, n.n))}</div></div>`;
   }
   $('#attSum').innerHTML = sum;
+}
+function renderAttList() {
+  attSumDraw(); const ppl = attPeople();
   $('#attList').innerHTML = ppl.length ? ppl.map(x => { const v = attGet(S.attType, S.attDate, x.id), k = v === P ? 'P' : v === A ? 'A' : v === L ? 'L' : '';
     const sub = S.attType === TS ? [S.attCls ? '' : esc(x.cls), x.roll ? 'রোল ' + D(esc(x.roll)) : '', resOf(x) === RES ? RES : ''].filter(Boolean).join(' • ') : esc(x.role || '');
     return `<div class="att ${k}">${avatar(x, 34, false)}<div class="mid"><div class="nm">${esc(x.name)}</div><div class="sb">${sub}</div></div>
@@ -2404,7 +2407,11 @@ ACT['att-cls'] = el => { S.attCls = el.dataset.v; rerender(); };
 ACT['att-res'] = el => { S.attRes = el.dataset.v; rerender(); };
 ACT['att-day'] = el => { S.attDate = shiftDate(S.attDate, Number(el.dataset.v)); rerender(); };
 CHG['att-date'] = el => { if (el.value) { S.attDate = el.value; rerender(); } };
-ACT['att-mark'] = async el => { await attSet(S.attType, S.attDate, el.dataset.id, el.dataset.v); renderAttList(); };
+ACT['att-mark'] = el => {
+  const pr = attSet(S.attType, S.attDate, el.dataset.id, el.dataset.v), row = el.closest('.att');
+  if (row) { const v = attGet(S.attType, S.attDate, el.dataset.id); row.className = 'att ' + (v === P ? 'P' : v === A ? 'A' : v === L ? 'L' : ''); row.querySelectorAll('.ab').forEach(b => b.classList.toggle('on', b.dataset.v === v)); attSumDraw(); } else renderAttList();
+  return pr;
+};
 ACT['att-all'] = async el => {
   const ppl = attPeople(); if (!ppl.length) return;
   DB.attendance = DB.attendance.filter(a => !(a.date === S.attDate && a.type === S.attType && ppl.some(p => p.id === a.pid)));
