@@ -2036,7 +2036,7 @@ ACT['stu-bulkdel'] = async () => {
     DB.fees = DB.fees.filter(f => !set.has(f.sid)); DB.results = DB.results.filter(r => !set.has(r.sid));
     for (const c of ['students', 'attendance', 'fees', 'results']) await save(c);
   } finally { busy(false); }
-  S.stuSel = null; stuBar(); toast(N(ids.length) + ' জন মুছে ফেলা হয়েছে'); rerender();
+  S.stuSel = null; stuBar(); toast(N(ids.length) + ' জন মুছে ফেলা হয়েছে'); rerender(); if (typeof kidPublish === 'function') kidPublish(true);
 };
 ACT['stu-bulkcls'] = () => openSheet('শ্রেণি বদলান (' + N(S.stuSel.size) + ' জন)', `<p class="hint" style="margin:0 0 10px">নতুন বছরে উপরের শ্রেণিতে তুলতে চাইলে এখান থেকে করুন।</p>
   ${fld('নতুন শ্রেণি', sel('bc_cls', classes(), classes()[0]))}
@@ -2046,7 +2046,7 @@ ACT['bc-roll'] = el => { const on = el.dataset.on !== '1'; el.dataset.on = on ? 
 ACT['stu-bulkcls-go'] = async () => {
   const c = V('bc_cls'), clr = $('#bc_roll').dataset.on === '1'; let n = 0;
   DB.students.forEach(x => { if (S.stuSel.has(x.id)) { x.cls = c; if (clr) x.roll = ''; n++; } });
-  await save('students'); await closeSheet(); S.stuSel = null; stuBar(); toast(N(n) + ' জনকে "' + c + '" শ্রেণিতে নেওয়া হয়েছে ✓'); rerender();
+  await save('students'); await closeSheet(); S.stuSel = null; stuBar(); toast(N(n) + ' জনকে "' + c + '" শ্রেণিতে নেওয়া হয়েছে ✓'); rerender(); if (typeof kidPublish === 'function') kidPublish(true);
 };
 ACT['stu-cls'] = el => { S.stuCls = el.dataset.v; rerender(); };
 ACT['stu-res'] = el => { S.stuRes = el.dataset.v; rerender(); };
@@ -2113,7 +2113,7 @@ ACT['stu-del'] = async el => {
   DB.attendance = DB.attendance.filter(a => !(a.type === TS && a.pid === s.id)); rebuildAtt();
   DB.fees = DB.fees.filter(f => f.sid !== s.id); DB.results = DB.results.filter(r => r.sid !== s.id);
   for (const c of ['students', 'attendance', 'fees', 'results']) await save(c);
-  toast('মুছে ফেলা হয়েছে'); go('students');
+  toast('মুছে ফেলা হয়েছে'); go('students'); if (typeof kidPublish === 'function') kidPublish(true);
 };
 
 ROUTES.student = { tab: 'home', render(id) {
@@ -2491,7 +2491,7 @@ ACT['fin-del'] = async el => {
 ROUTES.results = { tab: 'home', render() {
   const hdr = pageHdr('রেজাল্ট', { back: 'more', actions: `<button class="icbtn green" data-act="res-new" aria-label="নতুন রেজাল্ট">${ic('plus', 26)}</button>` });
   const body = `<div class="search">${ic('search', 22)}<input data-in="resq" placeholder="ছাত্র বা পরীক্ষার নাম" value="${esc(S.resQ)}"></div>
-    <div class="btnrow wr-only"><button class="btn pink" data-act="res-quick">${ic('edit', 18)}দ্রুত এন্ট্রি (পুরো শ্রেণি)</button><button class="btn purple" data-act="res-quick">${ic('upload', 18)}PDF/ছবি থেকে আনুন</button></div>
+    <div class="btnrow wr-only"><button class="btn pink" data-act="res-quick">${ic('edit', 18)}দ্রুত এন্ট্রি (পুরো শ্রেণি)</button></div>
     ${chips([['', 'সব শ্রেণি']].concat(classes().map(c => [c, c])), S.resCls, 'res-cls')}<div id="resList"></div>`;
   return { hdr, body, after: renderResList };
 } };
